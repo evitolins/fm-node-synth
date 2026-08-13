@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import type { NodeDef, EdgeDef } from '../types'
 import { evaluateNode } from '../hooks/useEvaluator'
+import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
 
 interface CurvePreviewProps {
   node: NodeDef
@@ -10,6 +11,8 @@ interface CurvePreviewProps {
 }
 
 type Domain = [number, number]
+type Channel = { key: string; color: string; source: NodeDef }
+type HoverValue = { key: string; color: string; value: number }
 
 const SAMPLES = 300
 const MIN_SIZE = { width: 160, height: 100 }
@@ -26,11 +29,15 @@ function zoomDomain(domain: Domain, anchor: number, factor: number, minSpan: num
   return [min, min + span]
 }
 
+function sampleT(xDomain: Domain, i: number): number {
+  return xDomain[0] + (i / (SAMPLES - 1)) * (xDomain[1] - xDomain[0])
+}
+
 const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
   const [size, setSize] = useState({ width: 280, height: 140 })
   const [xDomain, setXDomain] = useState<Domain>([0, 1])
   const [yDomain, setYDomain] = useState<Domain>([-1.2, 1.2])
-  const [hover, setHover] = useState<{ screenX: number; screenY: number; t: number; value: number } | null>(null)
+  const [hover, setHover] = useState<{ screenX: number; t: number; values: HoverValue[] } | null>(null)
 
   const svgRef = useRef<SVGSVGElement>(null)
   const panRef = useRef<{ startX: number; startY: number; startXDomain: Domain; startYDomain: Domain } | null>(null)
@@ -39,15 +46,30 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
   const xScale = useMemo(() => d3.scaleLinear().domain(xDomain).range([0, size.width]), [xDomain, size.width])
   const yScale = useMemo(() => d3.scaleLinear().domain(yDomain).range([size.height, 0]), [yDomain, size.height])
 
-  const path = useMemo(() => {
-    const pts: [number, number][] = []
-    for (let i = 0; i < SAMPLES; i++) {
-      const t = xDomain[0] + (i / (SAMPLES - 1)) * (xDomain[1] - xDomain[0])
-      const value = evaluateNode(node, nodes, edges, t)
-      pts.push([xScale(t), yScale(value)])
-    }
-    return d3.line()(pts) || ''
-  }, [node, nodes, edges, xDomain, xScale, yScale])
+  // One channel per connected input slot (the trailing empty auto-extend
+  // slot has no edge, so it's naturally excluded); color is keyed off each
+  // slot's fixed index so it stays stable even if an earlier slot is unwired.
+  const channels = useMemo<Channel[]>(() => {
+    return getMultiInputSlots(node.id, edges)
+      .map((key, i) => {
+        const edge = edges.find((e) => e.to === node.id && e.toInput === key)
+        const source = edge ? nodes.find((n) => n.id === edge.from) : undefined
+        return source ? { key, color: channelColor(i), source } : null
+      })
+      .filter((c): c is Channel => c !== null)
+  }, [node.id, nodes, edges])
+
+  const paths = useMemo(() => {
+    return channels.map((ch) => {
+      const pts: [number, number][] = []
+      for (let i = 0; i < SAMPLES; i++) {
+        const t = sampleT(xDomain, i)
+        const value = evaluateNode(ch.source, nodes, edges, t)
+        pts.push([xScale(t), yScale(value)])
+      }
+      return { key: ch.key, color: ch.color, d: d3.line()(pts) || '' }
+    })
+  }, [channels, nodes, edges, xDomain, xScale, yScale])
 
   // React's onWheel is attached passively, so preventDefault there is unreliable —
   // use a native listener to reliably stop the page from scrolling while zooming.
@@ -104,8 +126,8 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const mouseX = clamp(e.clientX - rect.left, 0, size.width)
     const t = xScale.invert(mouseX)
-    const value = evaluateNode(node, nodes, edges, t)
-    setHover({ screenX: mouseX, screenY: yScale(value), t, value })
+    const values = channels.map((ch) => ({ key: ch.key, color: ch.color, value: evaluateNode(ch.source, nodes, edges, t) }))
+    setHover({ screenX: mouseX, t, values })
   }
 
   const handleResizeMove = (e: MouseEvent) => {
@@ -134,11 +156,12 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
     e.stopPropagation()
     let min = Infinity
     let max = -Infinity
-    for (let i = 0; i < SAMPLES; i++) {
-      const t = xDomain[0] + (i / (SAMPLES - 1)) * (xDomain[1] - xDomain[0])
-      const value = evaluateNode(node, nodes, edges, t)
-      if (value < min) min = value
-      if (value > max) max = value
+    for (const ch of channels) {
+      for (let i = 0; i < SAMPLES; i++) {
+        const value = evaluateNode(ch.source, nodes, edges, sampleT(xDomain, i))
+        if (value < min) min = value
+        if (value > max) max = value
+      }
     }
     if (!isFinite(min) || !isFinite(max)) return
     const pad = (max - min) * 0.1 || 0.1
@@ -188,11 +211,13 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
         onMouseLeave={() => setHover(null)}
       >
         <line x1={0} y1={yScale(0)} x2={size.width} y2={yScale(0)} stroke="#1e293b" strokeWidth={1} />
-        {path && <path d={path} fill="none" stroke="#38bdf8" strokeWidth={2} strokeLinecap="round" />}
+        {paths.map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}
         {hover && (
           <>
             <line x1={hover.screenX} y1={0} x2={hover.screenX} y2={size.height} stroke="#475569" strokeWidth={1} strokeDasharray="3,3" />
-            <circle cx={hover.screenX} cy={hover.screenY} r={3} fill="#38bdf8" />
+            {hover.values.map((v) => (
+              <circle key={v.key} cx={hover.screenX} cy={yScale(v.value)} r={3} fill={v.color} />
+            ))}
           </>
         )}
       </svg>
@@ -211,7 +236,12 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
             pointerEvents: 'none',
           }}
         >
-          x: {hover.t.toFixed(2)}s y: {hover.value.toFixed(2)}
+          <div>x: {hover.t.toFixed(2)}s</div>
+          {hover.values.map((v) => (
+            <div key={v.key} style={{ color: v.color }}>
+              {v.value.toFixed(2)}
+            </div>
+          ))}
         </div>
       )}
 

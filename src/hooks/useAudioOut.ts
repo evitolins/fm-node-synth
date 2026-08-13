@@ -18,21 +18,37 @@ interface AudioVoice {
   gainNode: GainNode
 }
 
+function findEdgeSource(node: NodeDef, nodes: NodeDef[], edges: EdgeDef[], key: string): NodeDef | undefined {
+  const edge = edges.find((e) => e.to === node.id && e.toInput === key)
+  return edge ? nodes.find((n) => n.id === edge.from) : undefined
+}
+
+// When 'gain' is wired, it's baked per-sample into the buffer (true
+// modulation, reusing the same t as the waveform) instead of GainNode.gain,
+// since a signal can't be expressed as a single AudioParam value.
 function buildBuffer(ctx: AudioContext, node: NodeDef, nodes: NodeDef[], edges: EdgeDef[]): AudioBuffer {
   const n = ctx.sampleRate
   const buffer = ctx.createBuffer(1, n, ctx.sampleRate)
   const data = buffer.getChannelData(0)
+  const gainSource = findEdgeSource(node, nodes, edges, 'gain')
   for (let i = 0; i < n; i++) {
-    const value = evaluateNode(node, nodes, edges, i / n)
-    data[i] = Math.max(-1, Math.min(1, value))
+    const t = i / n
+    const value = evaluateNode(node, nodes, edges, t)
+    const gain = gainSource ? evaluateNode(gainSource, nodes, edges, t) : 1
+    data[i] = Math.max(-1, Math.min(1, value * gain))
   }
   return buffer
+}
+
+function resolveStaticGain(node: NodeDef, edges: EdgeDef[]): number {
+  const wired = edges.some((e) => e.to === node.id && e.toInput === 'gain')
+  return wired ? 1 : node.params.gain ?? 0.3
 }
 
 function startVoice(node: NodeDef, nodes: NodeDef[], edges: EdgeDef[]): AudioVoice {
   const ctx = new AudioContext()
   const gainNode = ctx.createGain()
-  gainNode.gain.value = node.params.gain ?? 0.3
+  gainNode.gain.value = resolveStaticGain(node, edges)
   gainNode.connect(ctx.destination)
 
   const source = ctx.createBufferSource()
@@ -102,9 +118,11 @@ export function useAudioOut(nodes: NodeDef[], edges: EdgeDef[], playingIds: Set<
     for (const [id, voice] of voicesRef.current) {
       const node = nodes.find((n) => n.id === id)
       if (!node) continue
+      // Wired gain is baked into the buffer by the rebuild effect instead.
+      if (edges.some((e) => e.to === node.id && e.toInput === 'gain')) continue
       voice.gainNode.gain.value = node.params.gain ?? 0.3
     }
-  }, [nodes])
+  }, [nodes, edges])
 
   useEffect(() => {
     return () => {

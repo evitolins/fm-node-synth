@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
+import { getMultiInputSlots } from '../lib/nodeInputs'
 
 const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
   sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
@@ -8,8 +9,31 @@ const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params
   sum: { label: 'Sum', inputs: ['a', 'b'], params: [], color: '#8b5cf6' },
   multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
   constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
-  output: { label: 'Output', inputs: ['in'], params: [], color: '#ec4899' },
+  output: { label: 'Output', inputs: ['in0'], params: [], color: '#ec4899' },
   'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
+}
+
+const HEADER_Y = 40
+const INPUT_ROW_H = 20
+const PARAM_ROW_H = 34
+// Fixed-height content that sits between a node's input rows and its params
+// (currently just Audio Out's Play button) — needed to offset param port
+// positions since params are wireable too now.
+const EXTRA_CONTENT_H: Partial<Record<NodeType, number>> = {
+  'audio-out': 30,
+}
+
+function getPortY(dst: NodeDef, edges: EdgeDef[], toInput: string): number {
+  const tmpl = NODE_TEMPLATES[dst.type]
+  const inputKeys = dst.type === 'output' ? getMultiInputSlots(dst.id, edges) : tmpl.inputs
+  const inputIdx = inputKeys.indexOf(toInput)
+  if (inputIdx !== -1) return dst.y + HEADER_Y + inputIdx * INPUT_ROW_H
+  const paramIdx = tmpl.params.indexOf(toInput)
+  if (paramIdx !== -1) {
+    const afterInputs = inputKeys.length > 0 ? inputKeys.length * INPUT_ROW_H + 8 : 0
+    return dst.y + HEADER_Y + afterInputs + (EXTRA_CONTENT_H[dst.type] ?? 0) + paramIdx * PARAM_ROW_H
+  }
+  return dst.y + HEADER_Y
 }
 
 interface EdgeLayerProps {
@@ -28,7 +52,7 @@ const EdgeLayer: React.FC<EdgeLayerProps> = ({ nodes, edges, dragEdge }) => {
         const x1 = src.x + 180
         const y1 = src.y + 110
         const x2 = dst.x
-        const y2 = dst.y + 40 + NODE_TEMPLATES[dst.type].inputs.indexOf(e.toInput) * 20
+        const y2 = getPortY(dst, edges, e.toInput)
         const c1x = x1 + 60
         const c2x = x2 - 60
         return {

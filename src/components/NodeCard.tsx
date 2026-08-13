@@ -1,6 +1,8 @@
 import React, { useRef } from 'react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 import CurvePreview from './CurvePreview'
+import { resolveWiredParam } from '../hooks/useEvaluator'
+import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
 
 const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
   sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
@@ -9,7 +11,7 @@ const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params
   sum: { label: 'Sum', inputs: ['a', 'b'], params: [], color: '#8b5cf6' },
   multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
   constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
-  output: { label: 'Output', inputs: ['in'], params: [], color: '#ec4899' },
+  output: { label: 'Output', inputs: ['in0'], params: [], color: '#ec4899' },
   'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
 }
 
@@ -51,7 +53,17 @@ const NodeCard: React.FC<NodeCardProps> = ({
   onToggleAudio,
 }) => {
   const tmpl = NODE_TEMPLATES[node.type]
+  const inputKeys = node.type === 'output' ? getMultiInputSlots(node.id, edges) : tmpl.inputs
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
+
+  const portDotStyle = (color: string, connected: boolean): React.CSSProperties => ({
+    width: 10,
+    height: 10,
+    borderRadius: '50%',
+    background: connected ? color : 'transparent',
+    border: `2px solid ${color}`,
+    cursor: 'crosshair',
+  })
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('input, button, .port, .chart-interactive')) return
@@ -103,25 +115,26 @@ const NodeCard: React.FC<NodeCardProps> = ({
         </button>
       </div>
 
-      {tmpl.inputs.length > 0 && (
+      {inputKeys.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
-          {tmpl.inputs.map((inp) => (
-            <div key={inp} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <div
-                className="port"
-                onMouseUp={() => onPortMouseUp(node.id, inp, true)}
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: '50%',
-                  background: '#38bdf8',
-                  border: '2px solid #1e293b',
-                  cursor: 'crosshair',
-                }}
-              />
-              <span style={{ fontSize: 11, color: '#cbd5e1', textTransform: 'capitalize' }}>{inp}</span>
-            </div>
-          ))}
+          {inputKeys.map((inp, i) => {
+            const connected = edges.some((e) => e.to === node.id && e.toInput === inp)
+            const color = node.type === 'output' ? channelColor(i) : '#38bdf8'
+            return (
+              <div key={inp} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div
+                  className="port"
+                  onMouseUp={() => onPortMouseUp(node.id, inp, true)}
+                  style={portDotStyle(color, connected)}
+                />
+                <span
+                  style={{ fontSize: 11, color: '#cbd5e1', textTransform: node.type === 'output' ? 'none' : 'capitalize' }}
+                >
+                  {node.type === 'output' ? `In ${i}` : inp}
+                </span>
+              </div>
+            )
+          })}
         </div>
       )}
 
@@ -147,37 +160,46 @@ const NodeCard: React.FC<NodeCardProps> = ({
         </button>
       )}
 
-      {tmpl.params.map((p) => (
-        <div key={p} style={{ marginBottom: 6 }}>
-          <label
-            style={{
-              fontSize: 10,
-              color: '#94a3b8',
-              textTransform: 'capitalize',
-              display: 'block',
-              marginBottom: 2,
-            }}
-          >
-            {p}
-          </label>
-          <input
-            type="number"
-            step={0.1}
-            value={node.params[p] ?? PARAM_DEFAULTS[node.type]?.[p] ?? 0}
-            onChange={(e) => onUpdateParam(node.id, p, parseFloat(e.target.value) || 0)}
-            style={{
-              width: '100%',
-              background: '#0f172a',
-              border: '1px solid #334155',
-              borderRadius: 4,
-              color: '#e2e8f0',
-              fontSize: 12,
-              padding: '3px 6px',
-              outline: 'none',
-            }}
-          />
-        </div>
-      ))}
+      {tmpl.params.map((p) => {
+        const fallback = node.params[p] ?? PARAM_DEFAULTS[node.type]?.[p] ?? 0
+        const wired = edges.some((e) => e.to === node.id && e.toInput === p)
+        const liveValue = wired ? resolveWiredParam(node, nodes, edges, p, fallback) : fallback
+        return (
+          <div key={p} style={{ marginBottom: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+              <div
+                className="port"
+                onMouseUp={() => onPortMouseUp(node.id, p, true)}
+                style={portDotStyle('#38bdf8', wired)}
+              />
+              <label style={{ fontSize: 10, color: '#94a3b8', textTransform: 'capitalize' }}>{p}</label>
+            </div>
+            <input
+              type="number"
+              step={0.1}
+              // readOnly, not disabled — disabled inputs get a browser-controlled
+              // text color (via -webkit-text-fill-color) that ignores the custom
+              // `color` below, making the live value unreadable in this dark theme.
+              readOnly={wired}
+              tabIndex={wired ? -1 : undefined}
+              value={wired ? Number(liveValue.toFixed(3)) : fallback}
+              onChange={(e) => !wired && onUpdateParam(node.id, p, parseFloat(e.target.value) || 0)}
+              style={{
+                width: '100%',
+                background: '#0f172a',
+                border: '1px solid #334155',
+                borderRadius: 4,
+                color: wired ? '#64748b' : '#e2e8f0',
+                fontSize: 12,
+                padding: '3px 6px',
+                outline: 'none',
+                opacity: wired ? 0.7 : 1,
+                cursor: wired ? 'not-allowed' : 'text',
+              }}
+            />
+          </div>
+        )
+      })}
 
       {node.type !== 'output' && node.type !== 'audio-out' && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>

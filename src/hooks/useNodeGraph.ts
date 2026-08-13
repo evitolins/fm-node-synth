@@ -19,7 +19,7 @@ export function useNodeGraph() {
   const [edges, setEdges] = useState<EdgeDef[]>([
     { from: 'n1', to: 'n3', toInput: 'a' },
     { from: 'n2', to: 'n3', toInput: 'b' },
-    { from: 'n3', to: 'n4', toInput: 'in' },
+    { from: 'n3', to: 'n4', toInput: 'in0' },
   ])
 
   const addNode = useCallback((type: NodeType) => {
@@ -62,6 +62,10 @@ export function useNodeGraph() {
     })
   }, [])
 
+  const removeEdge = useCallback((to: string, toInput: string) => {
+    setEdges((prev) => prev.filter((e) => !(e.to === to && e.toInput === toInput)))
+  }, [])
+
   return {
     nodes,
     edges,
@@ -70,5 +74,6 @@ export function useNodeGraph() {
     updateParam,
     deleteNode,
     addEdge,
+    removeEdge,
   }
 }

@@ -14,6 +14,7 @@ const App: React.FC = () => {
     updateParam,
     deleteNode,
     addEdge,
+    removeEdge,
   } = useNodeGraph()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -70,7 +71,13 @@ const App: React.FC = () => {
 
   const handlePortMouseUp = useCallback(
     (nodeId: string, port: string, isInput: boolean) => {
-      if (!isInput || !dragEdge) return
+      if (!isInput) return
+      if (!dragEdge) {
+        // A plain click (no wire being dragged) on an already-connected
+        // input disconnects it; harmless no-op if it isn't connected.
+        removeEdge(nodeId, port)
+        return
+      }
       if (dragEdge.from === nodeId) {
         setDragEdge(null)
         return
@@ -78,7 +85,7 @@ const App: React.FC = () => {
       addEdge(dragEdge.from, nodeId, port)
       setDragEdge(null)
     },
-    [dragEdge, addEdge]
+    [dragEdge, addEdge, removeEdge]
   )
 
   return (
@@ -105,7 +112,7 @@ const App: React.FC = () => {
           zIndex: 5,
         }}
       >
-        Drag from pink output ports to blue input ports to connect nodes.
+        Drag from pink output ports to blue input ports to connect nodes. Click a connected input port to disconnect it.
       </div>
 
       <EdgeLayer nodes={nodes} edges={edges} dragEdge={dragEdge} />

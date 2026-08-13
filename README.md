@@ -33,26 +33,34 @@ Combine and transform signals:
 | Node | Parameters | Description |
 |------|------------|-------------|
 | **Constant** | `value` | Emits a fixed numeric value |
-| **Output** | — | Drives an embedded, navigable curve preview in its own card; accepts one input |
+| **Output** | — | Drives an embedded, navigable curve preview in its own card; accepts N inputs, auto-extending as you wire them |
 | **Audio Out** | `gain` | Plays its connected signal through the Web Audio API on a Play/Stop toggle; accepts one input |
 
 ### Real-Time Visualization
 - **Embedded curve preview** — Every Output node shows its own live SVG chart, so multiple Output nodes each visualize their own branch independently
+- **Multiple colored inputs** — An Output node's input list auto-extends as you wire it (like Blender's shader nodes) — wire a second, third, etc. signal in and each renders as its own colored line in the same chart, using a shared 8-color palette
 - **300-sample resolution** with smooth SVG path rendering, resampled to whatever time range is currently in view
 - **Pan & zoom** — Drag the chart to pan; scroll to zoom the time axis; Shift+scroll to zoom the amplitude axis independently, anchored at the cursor
-- **Hover readout** — Moving the mouse over a chart shows a crosshair with the exact `(x, y)` value at that point
-- **Fit button** — Rescales the amplitude axis to the currently visible curve
+- **Hover readout** — Moving the mouse over a chart shows a crosshair with every connected channel's `(x, y)` value at that point, color-matched to its line
+- **Fit button** — Rescales the amplitude axis to fit all currently visible channels
 - **Resizable** — Drag the bottom-right corner of a chart to resize it
+
+### Signal-Driven Parameters
+- **Any numeric param can be wired** — Every param (Sine's `frequency`, Constant's `value`, Audio Out's `gain`, etc.) has a small port dot next to it. Wire another node's output into it instead of typing a number, and the param tracks that node's output live
+- **True modulation, not a snapshot** — A wired param is evaluated at the *same* `t` as the curve/audio sample being computed, so wiring a Sine into another node's `frequency` gives real FM-style modulation, not a fixed value
+- **Live readout** — A wired param's field becomes read-only and continuously displays the current computed value
+- **Click to disconnect** — Click an already-wired port (on a param or a regular input) to remove that connection; the field goes back to manual editing
 
 ### Audio Playback
 - **Audio Out node** — Loops the connected signal through the Web Audio API; `t: 0→1` maps to exactly one second, so a node's `frequency` param is literal Hz (the demo graph's frequencies of 1–3 are near-inaudible — raise them, e.g. to 220/440, to hear a tone)
-- **Live-updating** — While playing, the loop rebuilds automatically (with a brief click) as you tweak params or rewire the graph; `gain` changes apply smoothly with no rebuild
+- **Live-updating** — While playing, the loop rebuilds automatically (with a brief click) as you tweak params or rewire the graph; unwired `gain` changes apply smoothly with no rebuild. Wired `gain` is baked into the buffer per-sample as true amplitude modulation instead
 - Multiple Audio Out nodes can play simultaneously and independently
 
 ### Interactive Graph Editing
 - **Drag to move** — Click and drag any node card to reposition it on the canvas
 - **Drag to connect** — Click and drag from a **pink output port** (right side) to a **blue input port** (left side) to create connections
 - **Replace connections** — Dragging a new wire to an already-connected input replaces the existing connection
+- **Click to disconnect** — Click an already-connected input or param port to remove that wire
 - **Inline parameter editing** — Click any numeric field and type to adjust values in real time
 - **Delete nodes** — Click the ✕ button on any node card
 - **Cycle detection** — The evaluator guards against circular graph connections
@@ -71,6 +79,8 @@ src/
 │   ├── useNodeGraph.ts       # React state for nodes, edges, and graph mutations
 │   ├── useEvaluator.ts       # Recursive math evaluation engine (shared evaluateNode)
 │   └── useAudioOut.ts        # Web Audio playback engine for Audio Out nodes
+├── lib/
+│   └── nodeInputs.ts         # Auto-extending multi-input slot logic + shared channel color palette
 ├── components/
 │   ├── NodeCard.tsx          # Draggable node UI with parameter inputs
 │   ├── CurvePreview.tsx      # Embedded, pannable/zoomable D3 signal visualization
@@ -131,11 +141,12 @@ Click into the numeric fields on function nodes (e.g., **Frequency**, **Amplitud
 
 ### 3. Wire the Graph
 - **Click and hold** the small **pink circle** on the right side of a source node
-- **Drag** to the **blue circle** on the left side of a target node
+- **Drag** to the **blue circle** on the left side of a target node (a regular input, or the port dot next to any numeric param)
 - **Release** to connect
+- **Click** an already-connected port to disconnect it
 
 ### 4. View the Output
-Any **Output** node shows a live curve preview embedded in its own card. Add multiple Output nodes to visualize different branches of your graph side by side. Drag inside a chart to pan, scroll to zoom the time axis (Shift+scroll for amplitude), click **Fit** to rescale amplitude to the current view, and drag a chart's bottom-right corner to resize it.
+Any **Output** node shows a live curve preview embedded in its own card, with one input port per channel that auto-extends as you wire more signals in — each gets its own color in the chart. Add multiple Output nodes to visualize different branches of your graph side by side. Drag inside a chart to pan, scroll to zoom the time axis (Shift+scroll for amplitude), click **Fit** to rescale amplitude to the current view, and drag a chart's bottom-right corner to resize it.
 
 ### 5. Play Audio
 Add an **Audio Out** node and wire a signal into its `in` port, then click **Play**. Frequencies are literal Hz, so raise a connected Sine/Square node's `frequency` (e.g. to 220 or 440) to hear a tone — the demo graph's default 1–3 is below the audible range.
