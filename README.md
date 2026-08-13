@@ -56,6 +56,11 @@ Combine and transform signals:
 - **Live-updating** — While playing, the loop rebuilds automatically (with a brief click) as you tweak params or rewire the graph; unwired `gain` changes apply smoothly with no rebuild. Wired `gain` is baked into the buffer per-sample as true amplitude modulation instead
 - Multiple Audio Out nodes can play simultaneously and independently
 
+### Shareable State
+- **The URL is the save file** — Node positions, types, params, and connections are encoded (JSON → base64url) into the URL hash (`#s=...`), debounced ~500ms after any change, using `history.replaceState` so it never spams browser history
+- **Copy the URL to share** — Opening that URL reproduces the exact same graph, layout, and values; no server or account needed
+- A missing or corrupted hash (e.g. a hand-edited or truncated link) falls back to the default demo graph instead of crashing
+
 ### Interactive Graph Editing
 - **Drag to move** — Click and drag any node card to reposition it on the canvas
 - **Drag to connect** — Click and drag from a **pink output port** (right side) to a **blue input port** (left side) to create connections
@@ -78,9 +83,11 @@ src/
 ├── hooks/
 │   ├── useNodeGraph.ts       # React state for nodes, edges, and graph mutations
 │   ├── useEvaluator.ts       # Recursive math evaluation engine (shared evaluateNode)
-│   └── useAudioOut.ts        # Web Audio playback engine for Audio Out nodes
+│   ├── useAudioOut.ts        # Web Audio playback engine for Audio Out nodes
+│   └── useUrlSync.ts         # Debounced graph → URL hash sync
 ├── lib/
-│   └── nodeInputs.ts         # Auto-extending multi-input slot logic + shared channel color palette
+│   ├── nodeInputs.ts         # Auto-extending multi-input slot logic + shared channel color palette
+│   └── urlState.ts           # Graph ↔ base64url JSON encode/decode for the URL hash
 ├── components/
 │   ├── NodeCard.tsx          # Draggable node UI with parameter inputs
 │   ├── CurvePreview.tsx      # Embedded, pannable/zoomable D3 signal visualization
@@ -153,6 +160,9 @@ Add an **Audio Out** node and wire a signal into its `in` port, then click **Pla
 
 ### 6. Delete Nodes
 Click the **✕** in the top-right corner of any node card. Connected edges — and any playing audio — are automatically cleaned up.
+
+### 7. Share Your Graph
+Just copy the URL — it stays in sync with the graph (positions, params, wiring) a moment after each change. Anyone who opens it sees the exact same setup.
 
 ---
 

@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react'
 import { useNodeGraph } from './hooks/useNodeGraph'
 import { useAudioOut } from './hooks/useAudioOut'
+import { useUrlSync } from './hooks/useUrlSync'
 import NodeCard from './components/NodeCard'
 import EdgeLayer from './components/EdgeLayer'
 import Toolbar from './components/Toolbar'
@@ -23,6 +24,7 @@ const App: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null)
 
   useAudioOut(nodes, edges, playingAudioIds)
+  useUrlSync(nodes, edges)
 
   const toggleAudioOut = useCallback((id: string) => {
     setPlayingAudioIds((prev) => {
