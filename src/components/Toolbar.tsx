@@ -9,6 +9,7 @@ const NODE_TEMPLATES: Record<NodeType, { label: string; color: string }> = {
   multiply: { label: 'Multiply', color: '#f59e0b' },
   constant: { label: 'Constant', color: '#64748b' },
   output: { label: 'Output', color: '#ec4899' },
+  'audio-out': { label: 'Audio Out', color: '#06b6d4' },
 }
 
 interface ToolbarProps {

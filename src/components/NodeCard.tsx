@@ -1,5 +1,6 @@
 import React, { useRef } from 'react'
-import type { NodeDef, NodeType } from '../types'
+import type { NodeDef, EdgeDef, NodeType } from '../types'
+import CurvePreview from './CurvePreview'
 
 const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
   sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
@@ -9,6 +10,7 @@ const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params
   multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
   constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
   output: { label: 'Output', inputs: ['in'], params: [], color: '#ec4899' },
+  'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
 }
 
 const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
@@ -16,34 +18,43 @@ const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
   square: { frequency: 1, amplitude: 1, duty: 0.5 },
   'ease-in-out': { amplitude: 1, phase: 0 },
   constant: { value: 0.5 },
+  'audio-out': { gain: 0.3 },
 }
 
 interface NodeCardProps {
   node: NodeDef
+  nodes: NodeDef[]
+  edges: EdgeDef[]
   isSelected: boolean
+  isPlaying: boolean
   onSelect: (id: string) => void
   onDrag: (id: string, x: number, y: number) => void
   onUpdateParam: (id: string, key: string, val: number) => void
   onPortMouseDown: (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => void
   onPortMouseUp: (nodeId: string, port: string, isInput: boolean) => void
   onDelete: (id: string) => void
+  onToggleAudio: (id: string) => void
 }
 
 const NodeCard: React.FC<NodeCardProps> = ({
   node,
+  nodes,
+  edges,
   isSelected,
+  isPlaying,
   onSelect,
   onDrag,
   onUpdateParam,
   onPortMouseDown,
   onPortMouseUp,
   onDelete,
+  onToggleAudio,
 }) => {
   const tmpl = NODE_TEMPLATES[node.type]
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('input, button, .port')) return
+    if ((e.target as HTMLElement).closest('input, button, .port, .chart-interactive')) return
     onSelect(node.id)
     dragRef.current = { startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y }
     window.addEventListener('mousemove', handleMouseMove)
@@ -70,7 +81,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
         position: 'absolute',
         left: node.x,
         top: node.y,
-        width: 180,
+        width: node.type === 'output' ? 'auto' : 180,
         background: '#1e293b',
         border: `2px solid ${isSelected ? '#38bdf8' : tmpl.color}`,
         borderRadius: 10,
@@ -114,6 +125,28 @@ const NodeCard: React.FC<NodeCardProps> = ({
         </div>
       )}
 
+      {node.type === 'output' && <CurvePreview node={node} nodes={nodes} edges={edges} />}
+
+      {node.type === 'audio-out' && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onToggleAudio(node.id); }}
+          style={{
+            width: '100%',
+            background: isPlaying ? '#06b6d422' : 'transparent',
+            border: `1px solid ${tmpl.color}`,
+            color: tmpl.color,
+            borderRadius: 6,
+            padding: '4px 0',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            marginBottom: 8,
+          }}
+        >
+          {isPlaying ? '■ Stop' : '▶ Play'}
+        </button>
+      )}
+
       {tmpl.params.map((p) => (
         <div key={p} style={{ marginBottom: 6 }}>
           <label
@@ -146,20 +179,22 @@ const NodeCard: React.FC<NodeCardProps> = ({
         </div>
       ))}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-        <div
-          className="port"
-          onMouseDown={(e) => onPortMouseDown(node.id, 'out', false, e)}
-          style={{
-            width: 10,
-            height: 10,
-            borderRadius: '50%',
-            background: '#f472b6',
-            border: '2px solid #1e293b',
-            cursor: 'crosshair',
-          }}
-        />
-      </div>
+      {node.type !== 'output' && node.type !== 'audio-out' && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+          <div
+            className="port"
+            onMouseDown={(e) => onPortMouseDown(node.id, 'out', false, e)}
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: '50%',
+              background: '#f472b6',
+              border: '2px solid #1e293b',
+              cursor: 'crosshair',
+            }}
+          />
+        </div>
+      )}
     </div>
   )
 }

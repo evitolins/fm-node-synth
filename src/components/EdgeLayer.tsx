@@ -9,6 +9,7 @@ const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params
   multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
   constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
   output: { label: 'Output', inputs: ['in'], params: [], color: '#ec4899' },
+  'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
 }
 
 interface EdgeLayerProps {

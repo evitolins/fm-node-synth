@@ -1,4 +1,4 @@
-export type NodeType = 'sine' | 'square' | 'ease-in-out' | 'sum' | 'multiply' | 'constant' | 'output'
+export type NodeType = 'sine' | 'square' | 'ease-in-out' | 'sum' | 'multiply' | 'constant' | 'output' | 'audio-out'
 
 export interface NodeDef {
   id: string

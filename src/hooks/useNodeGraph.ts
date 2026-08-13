@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback } from 'react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 
 const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
@@ -6,6 +6,7 @@ const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
   square: { frequency: 1, amplitude: 1, duty: 0.5 },
   'ease-in-out': { amplitude: 1, phase: 0 },
   constant: { value: 0.5 },
+  'audio-out': { gain: 0.3 },
 }
 
 export function useNodeGraph() {
@@ -61,12 +62,9 @@ export function useNodeGraph() {
     })
   }, [])
 
-  const outputNode = useMemo(() => nodes.find((n) => n.type === 'output'), [nodes])
-
   return {
     nodes,
     edges,
-    outputNode,
     addNode,
     updateNodePos,
     updateParam,

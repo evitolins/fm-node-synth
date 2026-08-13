@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from 'react'
 import { useNodeGraph } from './hooks/useNodeGraph'
+import { useAudioOut } from './hooks/useAudioOut'
 import NodeCard from './components/NodeCard'
-import CurvePreview from './components/CurvePreview'
 import EdgeLayer from './components/EdgeLayer'
 import Toolbar from './components/Toolbar'
 
@@ -9,7 +9,6 @@ const App: React.FC = () => {
   const {
     nodes,
     edges,
-    outputNode,
     addNode,
     updateNodePos,
     updateParam,
@@ -19,7 +18,32 @@ const App: React.FC = () => {
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [dragEdge, setDragEdge] = useState<{ from: string; toX: number; toY: number } | null>(null)
+  const [playingAudioIds, setPlayingAudioIds] = useState<Set<string>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
+
+  useAudioOut(nodes, edges, playingAudioIds)
+
+  const toggleAudioOut = useCallback((id: string) => {
+    setPlayingAudioIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  const handleDeleteNode = useCallback(
+    (id: string) => {
+      deleteNode(id)
+      setPlayingAudioIds((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    },
+    [deleteNode]
+  )
 
   const handlePortMouseDown = useCallback(
     (nodeId: string, _port: string, isInput: boolean, e: React.MouseEvent) => {
@@ -71,14 +95,6 @@ const App: React.FC = () => {
     >
       <Toolbar onAddNode={addNode} />
 
-      <CurvePreview
-        nodes={nodes}
-        edges={edges}
-        outputId={outputNode?.id ?? null}
-        width={320}
-        height={160}
-      />
-
       <div
         style={{
           position: 'absolute',
@@ -98,13 +114,17 @@ const App: React.FC = () => {
         <NodeCard
           key={n.id}
           node={n}
+          nodes={nodes}
+          edges={edges}
           isSelected={selectedId === n.id}
+          isPlaying={playingAudioIds.has(n.id)}
           onSelect={setSelectedId}
           onDrag={updateNodePos}
           onUpdateParam={updateParam}
           onPortMouseDown={handlePortMouseDown}
           onPortMouseUp={handlePortMouseUp}
-          onDelete={deleteNode}
+          onDelete={handleDeleteNode}
+          onToggleAudio={toggleAudioOut}
         />
       ))}
     </div>
