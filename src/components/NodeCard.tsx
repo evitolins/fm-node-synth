@@ -1,0 +1,167 @@
+import React, { useRef } from 'react'
+import type { NodeDef, NodeType } from '../types'
+
+const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
+  sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
+  square: { label: 'Square', inputs: [], params: ['frequency', 'amplitude', 'duty'], color: '#ef4444' },
+  'ease-in-out': { label: 'Ease In-Out', inputs: [], params: ['amplitude', 'phase'], color: '#10b981' },
+  sum: { label: 'Sum', inputs: ['a', 'b'], params: [], color: '#8b5cf6' },
+  multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
+  constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
+  output: { label: 'Output', inputs: ['in'], params: [], color: '#ec4899' },
+}
+
+const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
+  sine: { frequency: 1, amplitude: 1, phase: 0 },
+  square: { frequency: 1, amplitude: 1, duty: 0.5 },
+  'ease-in-out': { amplitude: 1, phase: 0 },
+  constant: { value: 0.5 },
+}
+
+interface NodeCardProps {
+  node: NodeDef
+  isSelected: boolean
+  onSelect: (id: string) => void
+  onDrag: (id: string, x: number, y: number) => void
+  onUpdateParam: (id: string, key: string, val: number) => void
+  onPortMouseDown: (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => void
+  onPortMouseUp: (nodeId: string, port: string, isInput: boolean) => void
+  onDelete: (id: string) => void
+}
+
+const NodeCard: React.FC<NodeCardProps> = ({
+  node,
+  isSelected,
+  onSelect,
+  onDrag,
+  onUpdateParam,
+  onPortMouseDown,
+  onPortMouseUp,
+  onDelete,
+}) => {
+  const tmpl = NODE_TEMPLATES[node.type]
+  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('input, button, .port')) return
+    onSelect(node.id)
+    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y }
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', handleMouseUp)
+  }
+
+  const handleMouseMove = (e: MouseEvent) => {
+    if (!dragRef.current) return
+    const dx = e.clientX - dragRef.current.startX
+    const dy = e.clientY - dragRef.current.startY
+    onDrag(node.id, dragRef.current.origX + dx, dragRef.current.origY + dy)
+  }
+
+  const handleMouseUp = () => {
+    dragRef.current = null
+    window.removeEventListener('mousemove', handleMouseMove)
+    window.removeEventListener('mouseup', handleMouseUp)
+  }
+
+  return (
+    <div
+      onMouseDown={handleMouseDown}
+      style={{
+        position: 'absolute',
+        left: node.x,
+        top: node.y,
+        width: 180,
+        background: '#1e293b',
+        border: `2px solid ${isSelected ? '#38bdf8' : tmpl.color}`,
+        borderRadius: 10,
+        padding: '10px 12px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
+        cursor: 'grab',
+        userSelect: 'none',
+        zIndex: isSelected ? 10 : 1,
+        transition: 'border-color 0.15s',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <span style={{ fontWeight: 700, fontSize: 13, color: tmpl.color }}>{tmpl.label}</span>
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(node.id); }}
+          style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
+        >
+          ✕
+        </button>
+      </div>
+
+      {tmpl.inputs.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 8 }}>
+          {tmpl.inputs.map((inp) => (
+            <div key={inp} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div
+                className="port"
+                onMouseUp={() => onPortMouseUp(node.id, inp, true)}
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: '#38bdf8',
+                  border: '2px solid #1e293b',
+                  cursor: 'crosshair',
+                }}
+              />
+              <span style={{ fontSize: 11, color: '#cbd5e1', textTransform: 'capitalize' }}>{inp}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tmpl.params.map((p) => (
+        <div key={p} style={{ marginBottom: 6 }}>
+          <label
+            style={{
+              fontSize: 10,
+              color: '#94a3b8',
+              textTransform: 'capitalize',
+              display: 'block',
+              marginBottom: 2,
+            }}
+          >
+            {p}
+          </label>
+          <input
+            type="number"
+            step={0.1}
+            value={node.params[p] ?? PARAM_DEFAULTS[node.type]?.[p] ?? 0}
+            onChange={(e) => onUpdateParam(node.id, p, parseFloat(e.target.value) || 0)}
+            style={{
+              width: '100%',
+              background: '#0f172a',
+              border: '1px solid #334155',
+              borderRadius: 4,
+              color: '#e2e8f0',
+              fontSize: 12,
+              padding: '3px 6px',
+              outline: 'none',
+            }}
+          />
+        </div>
+      ))}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+        <div
+          className="port"
+          onMouseDown={(e) => onPortMouseDown(node.id, 'out', false, e)}
+          style={{
+            width: 10,
+            height: 10,
+            borderRadius: '50%',
+            background: '#f472b6',
+            border: '2px solid #1e293b',
+            cursor: 'crosshair',
+          }}
+        />
+      </div>
+    </div>
+  )
+}
+
+export default NodeCard
