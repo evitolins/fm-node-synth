@@ -1,16 +1,6 @@
 import React from 'react'
 import type { NodeType } from '../types'
-
-const NODE_TEMPLATES: Record<NodeType, { label: string; color: string }> = {
-  sine: { label: 'Sine', color: '#3b82f6' },
-  square: { label: 'Square', color: '#ef4444' },
-  'ease-in-out': { label: 'Ease In-Out', color: '#10b981' },
-  sum: { label: 'Sum', color: '#8b5cf6' },
-  multiply: { label: 'Multiply', color: '#f59e0b' },
-  constant: { label: 'Constant', color: '#64748b' },
-  output: { label: 'Output', color: '#ec4899' },
-  'audio-out': { label: 'Audio Out', color: '#06b6d4' },
-}
+import { NODE_TEMPLATES } from '../lib/nodeTemplates'
 
 interface ToolbarProps {
   onAddNode: (type: NodeType) => void

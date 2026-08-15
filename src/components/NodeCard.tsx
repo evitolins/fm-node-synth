@@ -1,27 +1,9 @@
 import React, { useRef } from 'react'
-import type { NodeDef, EdgeDef, NodeType } from '../types'
+import type { NodeDef, EdgeDef } from '../types'
 import CurvePreview from './CurvePreview'
-import { resolveWiredParam } from '../hooks/useEvaluator'
+import { resolveWiredParam } from '../lib/evaluator'
 import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
-
-const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
-  sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
-  square: { label: 'Square', inputs: [], params: ['frequency', 'amplitude', 'duty'], color: '#ef4444' },
-  'ease-in-out': { label: 'Ease In-Out', inputs: [], params: ['amplitude', 'phase'], color: '#10b981' },
-  sum: { label: 'Sum', inputs: ['a', 'b'], params: [], color: '#8b5cf6' },
-  multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
-  constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
-  output: { label: 'Output', inputs: ['in0'], params: [], color: '#ec4899' },
-  'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
-}
-
-const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
-  sine: { frequency: 1, amplitude: 1, phase: 0 },
-  square: { frequency: 1, amplitude: 1, duty: 0.5 },
-  'ease-in-out': { amplitude: 1, phase: 0 },
-  constant: { value: 0.5 },
-  'audio-out': { gain: 0.3 },
-}
+import { NODE_TEMPLATES } from '../lib/nodeTemplates'
 
 interface NodeCardProps {
   node: NodeDef
@@ -29,6 +11,9 @@ interface NodeCardProps {
   edges: EdgeDef[]
   isSelected: boolean
   isPlaying: boolean
+  isSynthPlaying: boolean
+  isLearning: boolean
+  ccValues: ReadonlyMap<string, number>
   onSelect: (id: string) => void
   onDrag: (id: string, x: number, y: number) => void
   onUpdateParam: (id: string, key: string, val: number) => void
@@ -36,6 +21,8 @@ interface NodeCardProps {
   onPortMouseUp: (nodeId: string, port: string, isInput: boolean) => void
   onDelete: (id: string) => void
   onToggleAudio: (id: string) => void
+  onToggleSynth: (id: string) => void
+  onStartLearning: (id: string) => void
 }
 
 const NodeCard: React.FC<NodeCardProps> = ({
@@ -44,6 +31,9 @@ const NodeCard: React.FC<NodeCardProps> = ({
   edges,
   isSelected,
   isPlaying,
+  isSynthPlaying,
+  isLearning,
+  ccValues,
   onSelect,
   onDrag,
   onUpdateParam,
@@ -51,6 +41,8 @@ const NodeCard: React.FC<NodeCardProps> = ({
   onPortMouseUp,
   onDelete,
   onToggleAudio,
+  onToggleSynth,
+  onStartLearning,
 }) => {
   const tmpl = NODE_TEMPLATES[node.type]
   const inputKeys = node.type === 'output' ? getMultiInputSlots(node.id, edges) : tmpl.inputs
@@ -138,14 +130,18 @@ const NodeCard: React.FC<NodeCardProps> = ({
         </div>
       )}
 
-      {node.type === 'output' && <CurvePreview node={node} nodes={nodes} edges={edges} />}
+      {node.type === 'output' && <CurvePreview node={node} nodes={nodes} edges={edges} ccValues={ccValues} />}
 
-      {node.type === 'audio-out' && (
+      {(node.type === 'audio-out' || node.type === 'synth-out') && (
         <button
-          onClick={(e) => { e.stopPropagation(); onToggleAudio(node.id); }}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (node.type === 'audio-out') onToggleAudio(node.id)
+            else onToggleSynth(node.id)
+          }}
           style={{
             width: '100%',
-            background: isPlaying ? '#06b6d422' : 'transparent',
+            background: (node.type === 'audio-out' ? isPlaying : isSynthPlaying) ? tmpl.color + '22' : 'transparent',
             border: `1px solid ${tmpl.color}`,
             color: tmpl.color,
             borderRadius: 6,
@@ -156,14 +152,66 @@ const NodeCard: React.FC<NodeCardProps> = ({
             marginBottom: 8,
           }}
         >
-          {isPlaying ? '■ Stop' : '▶ Play'}
+          {(node.type === 'audio-out' ? isPlaying : isSynthPlaying) ? '■ Stop' : '▶ Play'}
         </button>
       )}
 
+      {node.type === 'midi-cc' && (
+        <button
+          onClick={(e) => { e.stopPropagation(); onStartLearning(node.id); }}
+          style={{
+            width: '100%',
+            background: isLearning ? '#facc1522' : 'transparent',
+            border: `1px solid ${tmpl.color}`,
+            color: tmpl.color,
+            borderRadius: 6,
+            padding: '4px 0',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            marginBottom: 8,
+          }}
+        >
+          {isLearning ? 'Listening… move a knob' : 'Learn'}
+        </button>
+      )}
+
+      {node.type === 'midi-cc' && (() => {
+        const channel = node.params.channel ?? 0
+        const cc = node.params.cc ?? 1
+        const min = node.params.min ?? 0
+        const max = node.params.max ?? 1
+        const norm = ccValues.get(`${channel}:${cc}`) ?? 0
+        const liveValue = min + norm * (max - min)
+        return (
+          <div style={{ marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94a3b8', marginBottom: 2 }}>
+              <span>{min}</span>
+              <span style={{ color: tmpl.color, fontWeight: 700, fontSize: 12 }}>{liveValue.toFixed(3)}</span>
+              <span>{max}</span>
+            </div>
+            <div style={{ position: 'relative', height: 6, background: '#0f172a', border: '1px solid #334155', borderRadius: 3 }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: `${norm * 100}%`,
+                  background: tmpl.color,
+                  borderRadius: 3,
+                  transition: 'width 0.05s linear',
+                }}
+              />
+            </div>
+          </div>
+        )
+      })()}
+
       {tmpl.params.map((p) => {
-        const fallback = node.params[p] ?? PARAM_DEFAULTS[node.type]?.[p] ?? 0
+        const fallback = node.params[p] ?? tmpl.paramDefaults[p] ?? 0
         const wired = edges.some((e) => e.to === node.id && e.toInput === p)
-        const liveValue = wired ? resolveWiredParam(node, nodes, edges, p, fallback) : fallback
+        const liveValue = wired ? resolveWiredParam(node, nodes, edges, p, fallback, 0, { ccValues }) : fallback
         return (
           <div key={p} style={{ marginBottom: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
@@ -201,20 +249,27 @@ const NodeCard: React.FC<NodeCardProps> = ({
         )
       })}
 
-      {node.type !== 'output' && node.type !== 'audio-out' && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-          <div
-            className="port"
-            onMouseDown={(e) => onPortMouseDown(node.id, 'out', false, e)}
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: '#f472b6',
-              border: '2px solid #1e293b',
-              cursor: 'crosshair',
-            }}
-          />
+      {tmpl.outputs.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+          {tmpl.outputs.map((out) => (
+            <div key={out} style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 6 }}>
+              {tmpl.outputs.length > 1 && (
+                <span style={{ fontSize: 11, color: '#cbd5e1', textTransform: 'capitalize' }}>{out}</span>
+              )}
+              <div
+                className="port"
+                onMouseDown={(e) => onPortMouseDown(node.id, out, false, e)}
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: '#f472b6',
+                  border: '2px solid #1e293b',
+                  cursor: 'crosshair',
+                }}
+              />
+            </div>
+          ))}
         </div>
       )}
     </div>

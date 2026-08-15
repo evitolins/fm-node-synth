@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import * as d3 from 'd3'
 import type { NodeDef, EdgeDef } from '../types'
-import { evaluateNode } from '../hooks/useEvaluator'
+import { evaluateNode } from '../lib/evaluator'
 import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
 
 interface CurvePreviewProps {
   node: NodeDef
   nodes: NodeDef[]
   edges: EdgeDef[]
+  ccValues: ReadonlyMap<string, number>
 }
 
 type Domain = [number, number]
-type Channel = { key: string; color: string; source: NodeDef }
+type Channel = { key: string; color: string; source: NodeDef; sourceOutput: string }
 type HoverValue = { key: string; color: string; value: number }
 
 const SAMPLES = 300
@@ -33,7 +34,7 @@ function sampleT(xDomain: Domain, i: number): number {
   return xDomain[0] + (i / (SAMPLES - 1)) * (xDomain[1] - xDomain[0])
 }
 
-const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
+const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValues }) => {
   const [size, setSize] = useState({ width: 280, height: 140 })
   const [xDomain, setXDomain] = useState<Domain>([0, 1])
   const [yDomain, setYDomain] = useState<Domain>([-1.2, 1.2])
@@ -54,7 +55,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
       .map((key, i) => {
         const edge = edges.find((e) => e.to === node.id && e.toInput === key)
         const source = edge ? nodes.find((n) => n.id === edge.from) : undefined
-        return source ? { key, color: channelColor(i), source } : null
+        return source ? { key, color: channelColor(i), source, sourceOutput: edge!.fromOutput ?? 'out' } : null
       })
       .filter((c): c is Channel => c !== null)
   }, [node.id, nodes, edges])
@@ -64,12 +65,12 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
       const pts: [number, number][] = []
       for (let i = 0; i < SAMPLES; i++) {
         const t = sampleT(xDomain, i)
-        const value = evaluateNode(ch.source, nodes, edges, t)
+        const value = evaluateNode(ch.source, nodes, edges, t, undefined, { ccValues }, ch.sourceOutput)
         pts.push([xScale(t), yScale(value)])
       }
       return { key: ch.key, color: ch.color, d: d3.line()(pts) || '' }
     })
-  }, [channels, nodes, edges, xDomain, xScale, yScale])
+  }, [channels, nodes, edges, xDomain, xScale, yScale, ccValues])
 
   // React's onWheel is attached passively, so preventDefault there is unreliable —
   // use a native listener to reliably stop the page from scrolling while zooming.
@@ -126,7 +127,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
     const rect = e.currentTarget.getBoundingClientRect()
     const mouseX = clamp(e.clientX - rect.left, 0, size.width)
     const t = xScale.invert(mouseX)
-    const values = channels.map((ch) => ({ key: ch.key, color: ch.color, value: evaluateNode(ch.source, nodes, edges, t) }))
+    const values = channels.map((ch) => ({ key: ch.key, color: ch.color, value: evaluateNode(ch.source, nodes, edges, t, undefined, { ccValues }, ch.sourceOutput) }))
     setHover({ screenX: mouseX, t, values })
   }
 
@@ -158,7 +159,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges }) => {
     let max = -Infinity
     for (const ch of channels) {
       for (let i = 0; i < SAMPLES; i++) {
-        const value = evaluateNode(ch.source, nodes, edges, sampleT(xDomain, i))
+        const value = evaluateNode(ch.source, nodes, edges, sampleT(xDomain, i), undefined, { ccValues }, ch.sourceOutput)
         if (value < min) min = value
         if (value > max) max = value
       }

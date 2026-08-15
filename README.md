@@ -34,7 +34,15 @@ Combine and transform signals:
 |------|------------|-------------|
 | **Constant** | `value` | Emits a fixed numeric value |
 | **Output** | — | Drives an embedded, navigable curve preview in its own card; accepts N inputs, auto-extending as you wire them |
-| **Audio Out** | `gain` | Plays its connected signal through the Web Audio API on a Play/Stop toggle; accepts one input |
+| **Audio Out** | `gain` | Plays its connected signal through a real-time AudioWorklet on a Play/Stop toggle; accepts one input |
+
+### MIDI Nodes
+| Node | Outputs / Params | Description |
+|------|-------------------|-------------|
+| **MIDI Note** | outputs: `pitch`, `velocity`, `gate` — params: `previewFrequency`, `previewVelocity`, `previewGate` | One node, three independent outputs for whichever voice is currently sounding — no need to chain a separate node per value. With no MIDI hardware connected (or in a chart preview), each output falls back to its `preview*` param so a patch's shape stays visible |
+| **MIDI CC** | `channel` (0=omni), `cc`, `min`, `max` | Emits a live-updating value from a MIDI knob/fader, scaled from `min` to `max`. Click **Learn** on the card, then move the physical control — its channel and CC number fill in automatically |
+| **Envelope** | `attack`, `decay`, `sustain`, `release` | Standard ADSR shaping applied to its `in` signal. `sustain > 0` holds at that level until note-off, then releases; `sustain = 0` gives a fixed-length percussive pluck. With no active voice (chart preview), synthesizes a held note so the attack→decay→sustain shape stays visible |
+| **Synth Out** | `channel` (0=omni), `gain` | Polyphonic MIDI-triggered playback: renders every currently-held/releasing voice through its input subgraph and mixes them, on a Play/Stop toggle. Multiple Synth Out nodes on different `channel` values behave as separate instruments (basic multi-timbral setup) |
 
 ### Real-Time Visualization
 - **Embedded curve preview** — Every Output node shows its own live SVG chart, so multiple Output nodes each visualize their own branch independently
@@ -52,9 +60,15 @@ Combine and transform signals:
 - **Click to disconnect** — Click an already-wired port (on a param or a regular input) to remove that connection; the field goes back to manual editing
 
 ### Audio Playback
-- **Audio Out node** — Loops the connected signal through the Web Audio API; `t: 0→1` maps to exactly one second, so a node's `frequency` param is literal Hz (the demo graph's frequencies of 1–3 are near-inaudible — raise them, e.g. to 220/440, to hear a tone)
-- **Live-updating** — While playing, the loop rebuilds automatically (with a brief click) as you tweak params or rewire the graph; unwired `gain` changes apply smoothly with no rebuild. Wired `gain` is baked into the buffer per-sample as true amplitude modulation instead
-- Multiple Audio Out nodes can play simultaneously and independently
+- **Real-time AudioWorklet engine** — Audio Out and Synth Out both run on `AudioWorkletProcessor`s that evaluate the graph sample-by-sample on the audio thread, using a monotonically increasing clock (no fixed-duration buffer, no rebuild-on-change click). `t` is literal seconds, so a node's `frequency` param is literal Hz (the demo graph's frequencies of 1–3 are near-inaudible — raise them, e.g. to 220/440, to hear a tone)
+- **Live-updating with no rebuild** — Graph edits push straight to the worklet via its message port and apply on the next sample; unwired `gain` changes apply smoothly through a native `GainNode`. Wired `gain` is evaluated audio-rate against the signal instead, for true amplitude modulation
+- Multiple Audio Out / Synth Out nodes can play simultaneously and independently, each on its own `AudioContext`
+
+### MIDI
+- **Connect MIDI** — Click the status readout (top right) to request Web MIDI access; it shows "not supported" in browsers without the API (Safari/Firefox), and the connected device name(s) with a brief flash on incoming activity once connected. All connected inputs are merged automatically — no per-device selection UI
+- **Note triggering** — Wire a **MIDI Note** node's `pitch`/`velocity`/`gate` outputs into an oscillator → **Envelope** → **Synth Out** chain, then play notes on a connected controller. Overlapping notes are fully polyphonic; retriggering an already-sounding note steals/restarts that voice rather than layering a new one
+- **CC wiring** — Wire a **MIDI CC** node's output into any param (like any other signal) for live knob control; use **Learn** to fill in its `channel`/`cc` from a physical control instead of typing MIDI numbers by hand
+- **Voice cleanup** — A released voice is dropped shortly after its output goes silent, with a 30-second hard safety timeout regardless of envelope shape, so a stuck note or an un-enveloped patch can't accumulate voices indefinitely
 
 ### Shareable State
 - **The URL is the save file** — Node positions, types, params, and connections are encoded (JSON → base64url) into the URL hash (`#s=...`), debounced ~500ms after any change, using `history.replaceState` so it never spams browser history
@@ -69,6 +83,7 @@ Combine and transform signals:
 - **Inline parameter editing** — Click any numeric field and type to adjust values in real time
 - **Delete nodes** — Click the ✕ button on any node card
 - **Cycle detection** — The evaluator guards against circular graph connections
+- **Multi-output nodes** — A node can expose more than one output port (currently just **MIDI Note**'s `pitch`/`velocity`/`gate`); each output row gets its own labeled port dot, wired independently to different destinations
 
 ---
 
@@ -82,17 +97,26 @@ src/
 │   └── index.ts              # Core TypeScript definitions
 ├── hooks/
 │   ├── useNodeGraph.ts       # React state for nodes, edges, and graph mutations
-│   ├── useEvaluator.ts       # Recursive math evaluation engine (shared evaluateNode)
-│   ├── useAudioOut.ts        # Web Audio playback engine for Audio Out nodes
+│   ├── useAudioOut.ts        # AudioWorklet playback engine for Audio Out nodes
+│   ├── useMidiInput.ts       # Web MIDI device lifecycle, status, CC values, Learn arbitration
+│   ├── useMidiSynth.ts       # AudioWorklet playback engine for Synth Out nodes
 │   └── useUrlSync.ts         # Debounced graph → URL hash sync
 ├── lib/
+│   ├── evaluator.ts          # Recursive math evaluation engine (shared evaluateNode) — pure, no React
+│   ├── nodeTemplates.ts      # Single source of truth for node shape (inputs/outputs/params/defaults)
 │   ├── nodeInputs.ts         # Auto-extending multi-input slot logic + shared channel color palette
+│   ├── midi.ts                # Raw MIDI byte parsing → typed event union (pure)
+│   ├── audioWorkletEngine.ts # Shared "load worklet module, create/teardown a voice" helper
 │   └── urlState.ts           # Graph ↔ base64url JSON encode/decode for the URL hash
+├── worklet/
+│   ├── curve-audio-worklet.ts # SignalOutProcessor (Audio Out) + SynthVoiceProcessor (Synth Out)
+│   └── ambient.d.ts          # Hand-written AudioWorkletGlobalScope types (not in lib.dom.d.ts)
 ├── components/
 │   ├── NodeCard.tsx          # Draggable node UI with parameter inputs
 │   ├── CurvePreview.tsx      # Embedded, pannable/zoomable D3 signal visualization
 │   ├── EdgeLayer.tsx         # SVG Bezier curve connections
-│   └── Toolbar.tsx           # Node creation palette
+│   ├── Toolbar.tsx           # Node creation palette
+│   └── MidiStatus.tsx        # Persistent MIDI connection/activity readout
 ├── App.tsx                   # Main canvas and event orchestration
 └── main.tsx                  # Application entry point
 ```
@@ -100,7 +124,8 @@ src/
 ### Key Design Decisions
 
 - **Pure React state** — No external state library; all graph state lives in `useNodeGraph` hook for simplicity and portability
-- **Recursive evaluation** — A single shared `evaluateNode` walks the graph depth-first from whichever Output/Audio Out node is being sampled (each has its own independent view/playback)
+- **Recursive evaluation** — A single shared `evaluateNode` walks the graph depth-first from whichever Output/Audio Out/Synth Out node is being sampled (each has its own independent view/playback). It lives in `lib/evaluator.ts` with zero React dependency specifically so the AudioWorklet (which runs in a separate realm with no `window`/`document`) can import it directly
+- **Real-time audio via AudioWorklet** — Audio Out and Synth Out evaluate the graph sample-by-sample on the audio thread itself, not a precomputed buffer; graph updates reach the worklet through its message port (plus `processorOptions` for the very first graph, avoiding a startup race)
 - **SVG overlay layer** — Edges render on a separate SVG positioned behind the HTML node cards, enabling crisp Bezier curves without z-index conflicts
 - **No external drag library** — Custom mouse-event handlers keep the bundle small and behavior predictable
 
@@ -158,10 +183,13 @@ Any **Output** node shows a live curve preview embedded in its own card, with on
 ### 5. Play Audio
 Add an **Audio Out** node and wire a signal into its `in` port, then click **Play**. Frequencies are literal Hz, so raise a connected Sine/Square node's `frequency` (e.g. to 220 or 440) to hear a tone — the demo graph's default 1–3 is below the audible range.
 
-### 6. Delete Nodes
-Click the **✕** in the top-right corner of any node card. Connected edges — and any playing audio — are automatically cleaned up.
+### 6. Play MIDI
+Click **Connect MIDI** (top right) and grant access. Add a **MIDI Note** node, wire its `pitch`/`velocity`/`gate` outputs into an oscillator → **Envelope** → **Synth Out** chain, and click **Play** on the Synth Out node — notes played on a connected controller trigger polyphonic voices. Add a **MIDI CC** node, click **Learn**, then move a physical knob/fader to fill in its `channel`/`cc`; wire its output into any param for live control.
 
-### 7. Share Your Graph
+### 7. Delete Nodes
+Click the **✕** in the top-right corner of any node card. Connected edges — and any playing audio/synth voices — are automatically cleaned up.
+
+### 8. Share Your Graph
 Just copy the URL — it stays in sync with the graph (positions, params, wiring) a moment after each change. Anyone who opens it sees the exact same setup.
 
 ---
@@ -188,7 +216,8 @@ This produces a **fundamental + 3rd harmonic** waveform. Try changing the second
 | Language | TypeScript 5.5 |
 | Build Tool | Vite 5 |
 | Visualization | D3.js 7 (line generator, linear scales) |
-| Audio | Web Audio API (native, no dependency) |
+| Audio | Web Audio API + AudioWorklet (native, no dependency) |
+| MIDI | Web MIDI API (native, no dependency — Chrome/Edge only, not Safari/Firefox) |
 | Styling | Inline CSS (no CSS-in-JS library) |
 
 ---

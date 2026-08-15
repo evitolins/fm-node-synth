@@ -1,17 +1,7 @@
 import React, { useMemo } from 'react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 import { getMultiInputSlots } from '../lib/nodeInputs'
-
-const NODE_TEMPLATES: Record<NodeType, { label: string; inputs: string[]; params: string[]; color: string }> = {
-  sine: { label: 'Sine', inputs: [], params: ['frequency', 'amplitude', 'phase'], color: '#3b82f6' },
-  square: { label: 'Square', inputs: [], params: ['frequency', 'amplitude', 'duty'], color: '#ef4444' },
-  'ease-in-out': { label: 'Ease In-Out', inputs: [], params: ['amplitude', 'phase'], color: '#10b981' },
-  sum: { label: 'Sum', inputs: ['a', 'b'], params: [], color: '#8b5cf6' },
-  multiply: { label: 'Multiply', inputs: ['a', 'b'], params: [], color: '#f59e0b' },
-  constant: { label: 'Constant', inputs: [], params: ['value'], color: '#64748b' },
-  output: { label: 'Output', inputs: ['in0'], params: [], color: '#ec4899' },
-  'audio-out': { label: 'Audio Out', inputs: ['in'], params: ['gain'], color: '#06b6d4' },
-}
+import { NODE_TEMPLATES } from '../lib/nodeTemplates'
 
 // Constants below are calibrated against actual rendered NodeCard geometry
 // (measured via getBoundingClientRect on each node type), not guessed —
@@ -25,20 +15,25 @@ const BASE_Y = 40
 const INPUT_SPACING = 17
 const INPUT_TRAILING_GAP = 20 // gap from the last input row to whatever follows it
 const PARAM_ROW_H = 42
+// Output rows are the same single-line dot+label shape as input rows (just
+// right-aligned), so this reuses INPUT_SPACING — verified against
+// getBoundingClientRect on 'midi-note' (3 outputs): rendered spacing matched
+// exactly, wire endpoints landed within 2px of the actual port centers.
+const OUTPUT_SPACING = INPUT_SPACING
 // Fixed-height content between a node's input rows and its params (currently
 // just Audio Out's Play button).
 const EXTRA_CONTENT_H: Partial<Record<NodeType, number>> = {
   'audio-out': 32,
 }
 
-// Y-cursor for whatever comes after the input rows (params, or the output
-// port on 'sum'/'multiply', which have inputs but no params).
+// Y-cursor for whatever comes after the input rows (params, or outputs on a
+// node with inputs but no params, like 'sum'/'multiply').
 function cursorAfterInputs(inputCount: number, extra: number): number {
   if (inputCount === 0) return BASE_Y + extra
   return BASE_Y + (inputCount - 1) * INPUT_SPACING + INPUT_TRAILING_GAP + extra
 }
 
-function getPortY(node: NodeDef, edges: EdgeDef[], portKey: string): number {
+function getInputPortY(node: NodeDef, edges: EdgeDef[], portKey: string): number {
   const tmpl = NODE_TEMPLATES[node.type]
   const inputKeys = node.type === 'output' ? getMultiInputSlots(node.id, edges) : tmpl.inputs
   const inputIdx = inputKeys.indexOf(portKey)
@@ -47,14 +42,22 @@ function getPortY(node: NodeDef, edges: EdgeDef[], portKey: string): number {
   const cursor = cursorAfterInputs(inputKeys.length, EXTRA_CONTENT_H[node.type] ?? 0)
   const paramIdx = tmpl.params.indexOf(portKey)
   if (paramIdx !== -1) return node.y + cursor + paramIdx * PARAM_ROW_H
-  if (portKey === 'out') return node.y + cursor + tmpl.params.length * PARAM_ROW_H
   return node.y + BASE_Y
+}
+
+function getOutputPortY(node: NodeDef, edges: EdgeDef[], portKey: string): number {
+  const tmpl = NODE_TEMPLATES[node.type]
+  const inputKeys = node.type === 'output' ? getMultiInputSlots(node.id, edges) : tmpl.inputs
+  const cursor = cursorAfterInputs(inputKeys.length, EXTRA_CONTENT_H[node.type] ?? 0)
+  const afterParams = cursor + tmpl.params.length * PARAM_ROW_H
+  const outputIdx = Math.max(tmpl.outputs.indexOf(portKey), 0)
+  return node.y + afterParams + outputIdx * OUTPUT_SPACING
 }
 
 interface EdgeLayerProps {
   nodes: NodeDef[]
   edges: EdgeDef[]
-  dragEdge: { from: string; toX: number; toY: number } | null
+  dragEdge: { from: string; fromOutput: string; toX: number; toY: number } | null
 }
 
 const EdgeLayer: React.FC<EdgeLayerProps> = ({ nodes, edges, dragEdge }) => {
@@ -65,13 +68,13 @@ const EdgeLayer: React.FC<EdgeLayerProps> = ({ nodes, edges, dragEdge }) => {
         const dst = nodes.find((n) => n.id === e.to)
         if (!src || !dst) return null
         const x1 = src.x + OUTPUT_PORT_X
-        const y1 = getPortY(src, edges, 'out')
+        const y1 = getOutputPortY(src, edges, e.fromOutput ?? 'out')
         const x2 = dst.x
-        const y2 = getPortY(dst, edges, e.toInput)
+        const y2 = getInputPortY(dst, edges, e.toInput)
         const c1x = x1 + 60
         const c2x = x2 - 60
         return {
-          id: `${e.from}-${e.to}-${e.toInput}`,
+          id: `${e.from}-${e.fromOutput ?? 'out'}-${e.to}-${e.toInput}`,
           d: `M${x1},${y1} C${c1x},${y1} ${c2x},${y2} ${x2},${y2}`,
         }
       })
@@ -83,7 +86,7 @@ const EdgeLayer: React.FC<EdgeLayerProps> = ({ nodes, edges, dragEdge }) => {
     const src = nodes.find((n) => n.id === dragEdge.from)
     if (!src) return null
     const x1 = src.x + OUTPUT_PORT_X
-    const y1 = getPortY(src, edges, 'out')
+    const y1 = getOutputPortY(src, edges, dragEdge.fromOutput)
     const c1x = x1 + 60
     const c2x = dragEdge.toX - 60
     return `M${x1},${y1} C${c1x},${y1} ${c2x},${dragEdge.toY} ${dragEdge.toX},${dragEdge.toY}`

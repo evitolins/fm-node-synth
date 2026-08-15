@@ -2,9 +2,12 @@ import React, { useState, useCallback, useRef } from 'react'
 import { useNodeGraph } from './hooks/useNodeGraph'
 import { useAudioOut } from './hooks/useAudioOut'
 import { useUrlSync } from './hooks/useUrlSync'
+import { useMidiInput } from './hooks/useMidiInput'
+import { useMidiSynth } from './hooks/useMidiSynth'
 import NodeCard from './components/NodeCard'
 import EdgeLayer from './components/EdgeLayer'
 import Toolbar from './components/Toolbar'
+import MidiStatus from './components/MidiStatus'
 
 const App: React.FC = () => {
   const {
@@ -19,15 +22,39 @@ const App: React.FC = () => {
   } = useNodeGraph()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [dragEdge, setDragEdge] = useState<{ from: string; toX: number; toY: number } | null>(null)
+  const [dragEdge, setDragEdge] = useState<{ from: string; fromOutput: string; toX: number; toY: number } | null>(null)
   const [playingAudioIds, setPlayingAudioIds] = useState<Set<string>>(new Set())
+  const [playingSynthIds, setPlayingSynthIds] = useState<Set<string>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
 
-  useAudioOut(nodes, edges, playingAudioIds)
+  const audioOut = useAudioOut(nodes, edges, playingAudioIds)
   useUrlSync(nodes, edges)
+  const synth = useMidiSynth(nodes, edges, playingSynthIds)
+  const handleCC = useCallback(
+    (channel: number, ccNum: number, value: number) => {
+      audioOut.cc(channel, ccNum, value)
+      synth.cc(channel, ccNum, value)
+    },
+    [audioOut, synth]
+  )
+  const midi = useMidiInput({
+    onUpdateParam: updateParam,
+    onNoteOn: synth.noteOn,
+    onNoteOff: synth.noteOff,
+    onCC: handleCC,
+  })
 
   const toggleAudioOut = useCallback((id: string) => {
     setPlayingAudioIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  const toggleSynthOut = useCallback((id: string) => {
+    setPlayingSynthIds((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
@@ -44,16 +71,22 @@ const App: React.FC = () => {
         next.delete(id)
         return next
       })
+      setPlayingSynthIds((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
     },
     [deleteNode]
   )
 
   const handlePortMouseDown = useCallback(
-    (nodeId: string, _port: string, isInput: boolean, e: React.MouseEvent) => {
+    (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => {
       if (isInput) return
       e.stopPropagation()
       const rect = containerRef.current!.getBoundingClientRect()
-      setDragEdge({ from: nodeId, toX: e.clientX - rect.left, toY: e.clientY - rect.top })
+      setDragEdge({ from: nodeId, fromOutput: port, toX: e.clientX - rect.left, toY: e.clientY - rect.top })
 
       const moveHandler = (ev: MouseEvent) => {
         setDragEdge((prev) =>
@@ -84,7 +117,7 @@ const App: React.FC = () => {
         setDragEdge(null)
         return
       }
-      addEdge(dragEdge.from, nodeId, port)
+      addEdge(dragEdge.from, dragEdge.fromOutput, nodeId, port)
       setDragEdge(null)
     },
     [dragEdge, addEdge, removeEdge]
@@ -103,6 +136,12 @@ const App: React.FC = () => {
       }}
     >
       <Toolbar onAddNode={addNode} />
+      <MidiStatus
+        status={midi.status}
+        deviceNames={midi.deviceNames}
+        lastActivity={midi.lastActivity}
+        onConnect={midi.connect}
+      />
 
       <div
         style={{
@@ -127,6 +166,9 @@ const App: React.FC = () => {
           edges={edges}
           isSelected={selectedId === n.id}
           isPlaying={playingAudioIds.has(n.id)}
+          isSynthPlaying={playingSynthIds.has(n.id)}
+          isLearning={midi.learningNodeId === n.id}
+          ccValues={midi.ccValues}
           onSelect={setSelectedId}
           onDrag={updateNodePos}
           onUpdateParam={updateParam}
@@ -134,6 +176,8 @@ const App: React.FC = () => {
           onPortMouseUp={handlePortMouseUp}
           onDelete={handleDeleteNode}
           onToggleAudio={toggleAudioOut}
+          onToggleSynth={toggleSynthOut}
+          onStartLearning={midi.startLearning}
         />
       ))}
     </div>

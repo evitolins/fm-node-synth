@@ -1,4 +1,16 @@
-export type NodeType = 'sine' | 'square' | 'ease-in-out' | 'sum' | 'multiply' | 'constant' | 'output' | 'audio-out'
+export type NodeType =
+  | 'sine'
+  | 'square'
+  | 'ease-in-out'
+  | 'sum'
+  | 'multiply'
+  | 'constant'
+  | 'output'
+  | 'audio-out'
+  | 'midi-note'
+  | 'midi-cc'
+  | 'envelope'
+  | 'synth-out'
 
 export interface NodeDef {
   id: string
@@ -10,13 +22,11 @@ export interface NodeDef {
 
 export interface EdgeDef {
   from: string
+  // Which of the source node's outputs this wire carries — optional and
+  // defaults to 'out' wherever it's read, so edges from before multi-output
+  // nodes existed (including ones already saved in shared URLs) keep working
+  // unchanged with no migration.
+  fromOutput?: string
   to: string
   toInput: string
-}
-
-export interface NodeTemplate {
-  label: string
-  inputs: string[]
-  params: string[]
-  color: string
 }

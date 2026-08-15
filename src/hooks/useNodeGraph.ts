@@ -1,14 +1,7 @@
 import { useState, useCallback } from 'react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 import { decodeGraphFromUrl } from '../lib/urlState'
-
-const PARAM_DEFAULTS: Record<string, Record<string, number>> = {
-  sine: { frequency: 1, amplitude: 1, phase: 0 },
-  square: { frequency: 1, amplitude: 1, duty: 0.5 },
-  'ease-in-out': { amplitude: 1, phase: 0 },
-  constant: { value: 0.5 },
-  'audio-out': { gain: 0.3 },
-}
+import { NODE_TEMPLATES } from '../lib/nodeTemplates'
 
 const DEMO_NODES: NodeDef[] = [
   { id: 'n1', type: 'sine', x: 80, y: 120, params: { frequency: 1, amplitude: 1, phase: 0 } },
@@ -28,7 +21,7 @@ export function useNodeGraph() {
 
   const addNode = useCallback((type: NodeType) => {
     const id = `n${Date.now()}`
-    const defaults = PARAM_DEFAULTS[type] || {}
+    const defaults = NODE_TEMPLATES[type].paramDefaults
     setNodes((prev) => [
       ...prev,
       {
@@ -56,13 +49,13 @@ export function useNodeGraph() {
     setEdges((prev) => prev.filter((e) => e.from !== id && e.to !== id))
   }, [])
 
-  const addEdge = useCallback((from: string, to: string, toInput: string) => {
+  const addEdge = useCallback((from: string, fromOutput: string, to: string, toInput: string) => {
     setEdges((prev) => {
       const existing = prev.find((e) => e.to === to && e.toInput === toInput)
       if (existing) {
-        return prev.map((e) => (e.to === to && e.toInput === toInput ? { ...e, from } : e))
+        return prev.map((e) => (e.to === to && e.toInput === toInput ? { ...e, from, fromOutput } : e))
       }
-      return [...prev, { from, to, toInput }]
+      return [...prev, { from, fromOutput, to, toInput }]
     })
   }, [])
 
