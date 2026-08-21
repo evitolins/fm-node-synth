@@ -51,6 +51,8 @@ Combine and transform signals:
 - **Pan & zoom** — Drag the chart to pan; scroll to zoom the time axis; Shift+scroll to zoom the amplitude axis independently, anchored at the cursor
 - **Hover readout** — Moving the mouse over a chart shows a crosshair with every connected channel's `(x, y)` value at that point, color-matched to its line
 - **Fit button** — Rescales the amplitude axis to fit all currently visible channels
+- **Reset button** — Restores the default view (`x: [0, 1]`, `y: [-1.2, 1.2]`) after panning or zooming
+- **Zero-axis label** — The faint horizontal zero line is marked with a `0` label for a fixed visual reference point
 - **Resizable** — Drag the bottom-right corner of a chart to resize it
 
 ### Signal-Driven Parameters
@@ -178,7 +180,7 @@ Click into the numeric fields on function nodes (e.g., **Frequency**, **Amplitud
 - **Click** an already-connected port to disconnect it
 
 ### 4. View the Output
-Any **Output** node shows a live curve preview embedded in its own card, with one input port per channel that auto-extends as you wire more signals in — each gets its own color in the chart. Add multiple Output nodes to visualize different branches of your graph side by side. Drag inside a chart to pan, scroll to zoom the time axis (Shift+scroll for amplitude), click **Fit** to rescale amplitude to the current view, and drag a chart's bottom-right corner to resize it.
+Any **Output** node shows a live curve preview embedded in its own card, with one input port per channel that auto-extends as you wire more signals in — each gets its own color in the chart. Add multiple Output nodes to visualize different branches of your graph side by side. Drag inside a chart to pan, scroll to zoom the time axis (Shift+scroll for amplitude), click **Fit** to rescale amplitude to the current view, click **Reset** to restore the default view, and drag a chart's bottom-right corner to resize it.
 
 ### 5. Play Audio
 Add an **Audio Out** node and wire a signal into its `in` port, then click **Play**. Frequencies are literal Hz, so raise a connected Sine/Square node's `frequency` (e.g. to 220 or 440) to hear a tone — the demo graph's default 1–3 is below the audible range.

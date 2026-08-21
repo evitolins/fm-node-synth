@@ -153,6 +153,12 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     window.addEventListener('mouseup', handleResizeUp)
   }
 
+  const handleReset = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setXDomain([0, 1])
+    setYDomain([-1.2, 1.2])
+  }
+
   const handleFit = (e: React.MouseEvent) => {
     e.stopPropagation()
     let min = Infinity
@@ -183,24 +189,36 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         marginTop: 4,
       }}
     >
-      <button
-        onClick={handleFit}
-        style={{
-          position: 'absolute',
-          top: 4,
-          right: 4,
-          zIndex: 2,
-          background: '#1e293b',
-          border: '1px solid #334155',
-          color: '#94a3b8',
-          borderRadius: 4,
-          fontSize: 9,
-          padding: '2px 5px',
-          cursor: 'pointer',
-        }}
-      >
-        Fit
-      </button>
+      <div style={{ position: 'absolute', top: 4, right: 4, zIndex: 2, display: 'flex', gap: 4 }}>
+        <button
+          onClick={handleReset}
+          style={{
+            background: '#1e293b',
+            border: '1px solid #334155',
+            color: '#94a3b8',
+            borderRadius: 4,
+            fontSize: 9,
+            padding: '2px 5px',
+            cursor: 'pointer',
+          }}
+        >
+          Reset
+        </button>
+        <button
+          onClick={handleFit}
+          style={{
+            background: '#1e293b',
+            border: '1px solid #334155',
+            color: '#94a3b8',
+            borderRadius: 4,
+            fontSize: 9,
+            padding: '2px 5px',
+            cursor: 'pointer',
+          }}
+        >
+          Fit
+        </button>
+      </div>
 
       <svg
         ref={svgRef}
@@ -212,6 +230,9 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         onMouseLeave={() => setHover(null)}
       >
         <line x1={0} y1={yScale(0)} x2={size.width} y2={yScale(0)} stroke="#1e293b" strokeWidth={1} />
+        <text x={2} y={yScale(0) - 2} fill="#475569" fontSize={9}>
+          0
+        </text>
         {paths.map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}
         {hover && (
           <>
