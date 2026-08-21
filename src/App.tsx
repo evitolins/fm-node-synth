@@ -4,6 +4,7 @@ import { useAudioOut } from './hooks/useAudioOut'
 import { useUrlSync } from './hooks/useUrlSync'
 import { useMidiInput } from './hooks/useMidiInput'
 import { useMidiSynth } from './hooks/useMidiSynth'
+import { usePortPositions } from './hooks/usePortPositions'
 import NodeCard from './components/NodeCard'
 import EdgeLayer from './components/EdgeLayer'
 import Toolbar from './components/Toolbar'
@@ -26,6 +27,7 @@ const App: React.FC = () => {
   const [playingAudioIds, setPlayingAudioIds] = useState<Set<string>>(new Set())
   const [playingSynthIds, setPlayingSynthIds] = useState<Set<string>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
+  const { positions, registerPort } = usePortPositions(containerRef, nodes, edges)
 
   const audioOut = useAudioOut(nodes, edges, playingAudioIds)
   useUrlSync(nodes, edges)
@@ -156,7 +158,7 @@ const App: React.FC = () => {
         Drag from pink output ports to blue input ports to connect nodes. Click a connected input port to disconnect it.
       </div>
 
-      <EdgeLayer nodes={nodes} edges={edges} dragEdge={dragEdge} />
+      <EdgeLayer edges={edges} positions={positions} dragEdge={dragEdge} />
 
       {nodes.map((n) => (
         <NodeCard
@@ -169,6 +171,7 @@ const App: React.FC = () => {
           isSynthPlaying={playingSynthIds.has(n.id)}
           isLearning={midi.learningNodeId === n.id}
           ccValues={midi.ccValues}
+          registerPort={registerPort}
           onSelect={setSelectedId}
           onDrag={updateNodePos}
           onUpdateParam={updateParam}

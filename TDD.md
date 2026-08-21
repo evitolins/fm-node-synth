@@ -72,7 +72,8 @@ flowchart TD
 
 ## 4. Rendering layer
 
-- `EdgeLayer.tsx` draws Bezier wires on an absolutely-positioned SVG behind the node cards. Port Y-coordinates are computed from hand-calibrated pixel constants (`BASE_Y`, `INPUT_SPACING`, `PARAM_ROW_H`, `OUTPUT_SPACING`) measured against real rendered DOM, not guessed — verified via `getBoundingClientRect` against actual multi-output ports.
+- `EdgeLayer.tsx` draws Bezier wires on an absolutely-positioned SVG behind the node cards. Port positions come from `usePortPositions` (below), not computed pixel math — an earlier hand-calibrated-constants approach silently drifted twice as `NodeCard` content changed, so it was replaced with real DOM measurement.
+- `usePortPositions.ts`: each port dot registers itself via a ref callback (`` `${nodeId}:${'in'|'out'}:${portName}` `` keys); a `useLayoutEffect` keyed on `[nodes, edges]` re-measures every registered port's `getBoundingClientRect()` (relative to the canvas container) synchronously before paint. That dependency array covers every way a port currently moves in this app — dragging a node already flows through a `nodes` state update on each frame, as does adding/removing a node or edge — so wires never lag or drift, for any card content, with zero manual calibration.
 - `CurvePreview.tsx` (embedded in `output` nodes) samples `evaluateNode` 300 times across the visible time domain per connected channel, redrawing on pan/zoom/param/CC change. It is the only place `evaluateNode` is called across a *range* of `t`; everywhere else evaluates at a single instant.
 - `NodeCard.tsx` renders params as editable inputs that become read-only + live-updating once wired (`resolveWiredParam`), and renders type-specific affordances (Play/Stop for `audio-out`/`synth-out`, Learn for `midi-cc`, the live CC value bar).
 
@@ -156,7 +157,8 @@ src/
 ├── hooks/
 │   ├── useNodeGraph.ts, useUrlSync.ts
 │   ├── useAudioOut.ts, useMidiSynth.ts   # worklet voice managers
-│   └── useMidiInput.ts                   # Web MIDI device/event lifecycle
+│   ├── useMidiInput.ts                   # Web MIDI device/event lifecycle
+│   └── usePortPositions.ts               # measures real port-dot positions for EdgeLayer
 ├── components/
 │   ├── NodeCard.tsx, EdgeLayer.tsx, CurvePreview.tsx, Toolbar.tsx
 │   └── MidiStatus.tsx

@@ -14,6 +14,7 @@ interface NodeCardProps {
   isSynthPlaying: boolean
   isLearning: boolean
   ccValues: ReadonlyMap<string, number>
+  registerPort: (key: string, el: HTMLElement | null) => void
   onSelect: (id: string) => void
   onDrag: (id: string, x: number, y: number) => void
   onUpdateParam: (id: string, key: string, val: number) => void
@@ -34,6 +35,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
   isSynthPlaying,
   isLearning,
   ccValues,
+  registerPort,
   onSelect,
   onDrag,
   onUpdateParam,
@@ -116,6 +118,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
               <div key={inp} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <div
                   className="port"
+                  ref={(el) => registerPort(`${node.id}:in:${inp}`, el)}
                   onMouseUp={() => onPortMouseUp(node.id, inp, true)}
                   style={portDotStyle(color, connected)}
                 />
@@ -217,6 +220,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
               <div
                 className="port"
+                ref={(el) => registerPort(`${node.id}:in:${p}`, el)}
                 onMouseUp={() => onPortMouseUp(node.id, p, true)}
                 style={portDotStyle('#38bdf8', wired)}
               />
@@ -258,6 +262,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
               )}
               <div
                 className="port"
+                ref={(el) => registerPort(`${node.id}:out:${out}`, el)}
                 onMouseDown={(e) => onPortMouseDown(node.id, out, false, e)}
                 style={{
                   width: 10,
