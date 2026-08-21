@@ -230,7 +230,13 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         onMouseLeave={() => setHover(null)}
       >
         <line x1={0} y1={yScale(0)} x2={size.width} y2={yScale(0)} stroke="#1e293b" strokeWidth={1} />
-        <text x={2} y={yScale(0) - 2} fill="#475569" fontSize={9}>
+        <line x1={xScale(0)} y1={0} x2={xScale(0)} y2={size.height} stroke="#1e293b" strokeWidth={1} />
+        <text
+          x={clamp(xScale(0) + 3, 2, size.width - 12)}
+          y={clamp(yScale(0) - 3, 10, size.height - 3)}
+          fill="#475569"
+          fontSize={9}
+        >
           0
         </text>
         {paths.map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}

@@ -52,7 +52,7 @@ Combine and transform signals:
 - **Hover readout** — Moving the mouse over a chart shows a crosshair with every connected channel's `(x, y)` value at that point, color-matched to its line
 - **Fit button** — Rescales the amplitude axis to fit all currently visible channels
 - **Reset button** — Restores the default view (`x: [0, 1]`, `y: [-1.2, 1.2]`) after panning or zooming
-- **Zero-axis label** — The faint horizontal zero line is marked with a `0` label for a fixed visual reference point
+- **Origin marker** — Faint lines at `y=0` (amplitude) and `x=0` (time) cross at a labeled `0`, so the origin stays visible as a fixed reference point even after panning
 - **Resizable** — Drag the bottom-right corner of a chart to resize it
 
 ### Signal-Driven Parameters
