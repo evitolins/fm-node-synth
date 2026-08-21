@@ -1,4 +1,5 @@
 import type { NodeDef, EdgeDef } from '../types'
+import { getMultiInputSlots } from './nodeInputs'
 
 export interface VoiceContext {
   frequency: number
@@ -99,7 +100,7 @@ export function evaluateNode(
       return (y - 0.5) * 2 * amp
     }
     case 'sum':
-      return getInput('a') + getInput('b')
+      return getMultiInputSlots(node.id, edges).reduce((total, slot) => total + getInput(slot), 0)
     case 'multiply':
       return getInput('a') * getInput('b')
     case 'output':

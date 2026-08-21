@@ -47,7 +47,8 @@ const NodeCard: React.FC<NodeCardProps> = ({
   onStartLearning,
 }) => {
   const tmpl = NODE_TEMPLATES[node.type]
-  const inputKeys = node.type === 'output' ? getMultiInputSlots(node.id, edges) : tmpl.inputs
+  const isMultiInput = node.type === 'output' || node.type === 'sum'
+  const inputKeys = isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl.inputs
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
 
   const portDotStyle = (color: string, connected: boolean): React.CSSProperties => ({
@@ -123,9 +124,9 @@ const NodeCard: React.FC<NodeCardProps> = ({
                   style={portDotStyle(color, connected)}
                 />
                 <span
-                  style={{ fontSize: 11, color: '#cbd5e1', textTransform: node.type === 'output' ? 'none' : 'capitalize' }}
+                  style={{ fontSize: 11, color: '#cbd5e1', textTransform: isMultiInput ? 'none' : 'capitalize' }}
                 >
-                  {node.type === 'output' ? `In ${i}` : inp}
+                  {isMultiInput ? `In ${i}` : inp}
                 </span>
               </div>
             )

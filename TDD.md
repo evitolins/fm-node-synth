@@ -57,11 +57,13 @@ flowchart TD
     Visited -->|no| Mark["add to visited"]
     Mark --> Switch{"switch(node.type)"}
     Switch -->|sine/square/ease| Leaf["compute from t\n+ getInput(param)"]
-    Switch -->|sum/multiply| Combine["getInput('a') op getInput('b')"]
+    Switch -->|sum| SumN["getMultiInputSlots(node.id, edges)\n.reduce(sum over getInput(slot))"]
+    Switch -->|multiply| Combine["getInput('a') * getInput('b')"]
     Switch -->|midi-note| Voice["read ctx.voice\n(branch on outputKey)"]
     Switch -->|midi-cc| CC["read ctx.ccValues\nkey = channel:cc"]
     Switch -->|envelope| Env["getInput('in') *\ncomputeAdsrLevel(ctx.voice, t)"]
     Leaf --> GetInput
+    SumN --> GetInput
     Combine --> GetInput
     GetInput["getInput(port):\nfind edge -> source node\n-> evaluateNode(source, ..., fromOutput)"] --> Switch
 ```

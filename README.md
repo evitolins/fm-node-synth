@@ -25,7 +25,7 @@ Combine and transform signals:
 
 | Node | Inputs | Description |
 |------|--------|-------------|
-| **Sum** | `a`, `b` | Adds two input signals |
+| **Sum** | `in0`, `in1`, ... | Adds any number of input signals (auto-adds a slot as you wire more in) |
 | **Multiply** | `a`, `b` | Multiplies two input signals |
 
 ### Utility Nodes
