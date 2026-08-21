@@ -141,6 +141,10 @@ flowchart TD
 
 `useUrlSync` debounces (500ms) writing `{v:1, nodes, edges}` → JSON → base64url into `location.hash` via `history.replaceState` (never `pushState`, so editing never spams browser history). `decodeGraphFromUrl` validates structurally on load (not against an enum) and falls back to the demo graph on anything missing/corrupt — this is also why adding new `NodeType`s or the `fromOutput` field never required a migration step.
 
+**`midi-cc` values persist the same way, piggybacking on `node.params`.** Web MIDI has no "query current value" API, only change notifications, so a freshly-loaded graph has nothing to seed `ctx.ccValues` from. `App`'s `handleCC` debounces (300ms, per `channel:cc` key) a write of the live 0–1 value into `node.params.lastValue`; `evaluator.ts`'s `midi-cc` case and `NodeCard`'s live-value bar both fall back to `node.params.lastValue ?? 0` whenever `ctx.ccValues` has no entry for that key — so the persisted value is what a chart, a wired param, or a reopened shared URL shows until a physical control actually moves. The debounce keeps a live knob sweep (50+ messages/sec) from writing `node.params` (and re-rendering every card / re-pushing every worklet's graph) on every message; only the trailing value of a sweep survives.
+
+As a best-effort complement, `useMidiInput` also tracks `access.outputs` and exposes `sendCC(channel, cc, value)` (fire-and-forget, wrapped in `try/catch`). `App` calls it once per `midi-cc` node whenever `[midi.status, midi.deviceNames]` changes (initial connect, or a device hot-plugged later) — never on ordinary graph edits — pushing each node's `lastValue` back out over `MIDIOutput.send()`. Whether that's visible depends on the hardware (motorized faders move, LED-ring controllers update, plain knobs ignore it).
+
 ## 8. File map
 
 ```
@@ -158,8 +162,9 @@ src/
 │   └── ambient.d.ts             # AudioWorkletGlobalScope types
 ├── hooks/
 │   ├── useNodeGraph.ts, useUrlSync.ts
-│   ├── useAudioOut.ts, useMidiSynth.ts   # worklet voice managers
-│   ├── useMidiInput.ts                   # Web MIDI device/event lifecycle
+│   ├── useWorkletVoices.ts               # shared voice create/teardown/graph-push/gain-refresh, parameterized by processor + graph-message shape
+│   ├── useAudioOut.ts, useMidiSynth.ts   # thin useWorkletVoices wrappers exposing their own broadcast helpers
+│   ├── useMidiInput.ts                   # Web MIDI device/event lifecycle; also tracks outputs and exposes sendCC for best-effort hardware feedback
 │   └── usePortPositions.ts               # measures real port-dot positions for EdgeLayer
 ├── components/
 │   ├── NodeCard.tsx, EdgeLayer.tsx, CurvePreview.tsx, Toolbar.tsx

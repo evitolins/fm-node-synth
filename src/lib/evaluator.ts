@@ -120,9 +120,11 @@ export function evaluateNode(
       return 0
     case 'midi-cc': {
       // No "query current value" in Web MIDI, only change notifications, so
-      // an untouched knob reads as `min` until its first message arrives.
+      // an untouched-this-session knob falls back to the last persisted
+      // value (node.params.lastValue, written by App's debounced CC
+      // handler) instead of always reading as `min`.
       const key = `${node.params.channel ?? 0}:${node.params.cc ?? 1}`
-      const norm = ctx?.ccValues?.get(key) ?? 0
+      const norm = ctx?.ccValues?.get(key) ?? node.params.lastValue ?? 0
       const min = node.params.min ?? 0
       const max = node.params.max ?? 1
       return min + norm * (max - min)

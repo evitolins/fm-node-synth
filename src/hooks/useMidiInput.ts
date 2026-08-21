@@ -34,6 +34,7 @@ export function useMidiInput({ onUpdateParam, onNoteOn, onNoteOff, onCC }: UseMi
   callbacksRef.current = { onUpdateParam, onNoteOn, onNoteOff, onCC }
 
   const accessRef = useRef<MIDIAccess | null>(null)
+  const outputsRef = useRef<MIDIOutput[]>([])
 
   const startLearning = useCallback((nodeId: string) => {
     setLearningNodeId((prev) => (prev === nodeId ? null : nodeId))
@@ -72,6 +73,23 @@ export function useMidiInput({ onUpdateParam, onNoteOn, onNoteOff, onCC }: UseMi
       }
     }
     setDeviceNames(names)
+    outputsRef.current = [...access.outputs.values()]
+  }, [])
+
+  // Best-effort push back to hardware — whether it's visible depends on the
+  // device (motorized faders move, LED-ring controllers update the ring,
+  // plain knobs just ignore it). A try/catch here isn't swallowing a real
+  // error, it's tolerating a device that disappeared between enumeration
+  // and send; `console.warn` keeps that debuggable instead of silent.
+  const sendCC = useCallback((channel: number, cc: number, value: number) => {
+    const bytes = [0xb0 | (channel & 0x0f), cc & 0x7f, Math.round(Math.max(0, Math.min(1, value)) * 127) & 0x7f]
+    for (const output of outputsRef.current) {
+      try {
+        output.send(bytes)
+      } catch (err) {
+        console.warn('MIDI output send failed', err)
+      }
+    }
   }, [])
 
   // Gated behind an explicit call (from a click handler) rather than firing
@@ -103,5 +121,5 @@ export function useMidiInput({ onUpdateParam, onNoteOn, onNoteOff, onCC }: UseMi
     }
   }, [])
 
-  return { status, deviceNames, lastActivity, ccValues, learningNodeId, startLearning, connect }
+  return { status, deviceNames, lastActivity, ccValues, learningNodeId, startLearning, connect, sendCC }
 }

@@ -185,7 +185,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
         const cc = node.params.cc ?? 1
         const min = node.params.min ?? 0
         const max = node.params.max ?? 1
-        const norm = ccValues.get(`${channel}:${cc}`) ?? 0
+        const norm = ccValues.get(`${channel}:${cc}`) ?? node.params.lastValue ?? 0
         const liveValue = min + norm * (max - min)
         return (
           <div style={{ marginBottom: 8 }}>

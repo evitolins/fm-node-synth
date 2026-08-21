@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { useNodeGraph } from './hooks/useNodeGraph'
 import { useAudioOut } from './hooks/useAudioOut'
 import { useUrlSync } from './hooks/useUrlSync'
@@ -32,12 +32,45 @@ const App: React.FC = () => {
   const audioOut = useAudioOut(nodes, edges, playingAudioIds)
   useUrlSync(nodes, edges)
   const synth = useMidiSynth(nodes, edges, playingSynthIds)
+
+  // Mirrors `nodes` synchronously so the debounced CC persistence below (and
+  // the hardware-push effect further down) always act on the current graph,
+  // not a stale closure from whenever the callback/effect was created.
+  const nodesRef = useRef(nodes)
+  nodesRef.current = nodes
+  const lastValueTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+
+  useEffect(() => {
+    const timers = lastValueTimers.current
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer)
+    }
+  }, [])
+
   const handleCC = useCallback(
     (channel: number, ccNum: number, value: number) => {
       audioOut.cc(channel, ccNum, value)
       synth.cc(channel, ccNum, value)
+
+      // Live playback stays instant/unthrottled above — this persists the
+      // value into node.params.lastValue (so it survives reload/sharing)
+      // but debounced, since a fast knob sweep is 50+ messages/sec and
+      // writing node.params on every one would re-render every NodeCard and
+      // re-push a full graph postMessage to every playing worklet.
+      const key = `${channel}:${ccNum}`
+      clearTimeout(lastValueTimers.current.get(key))
+      lastValueTimers.current.set(
+        key,
+        setTimeout(() => {
+          for (const node of nodesRef.current) {
+            if (node.type === 'midi-cc' && (node.params.channel ?? 0) === channel && (node.params.cc ?? 1) === ccNum) {
+              updateParam(node.id, 'lastValue', value)
+            }
+          }
+        }, 300)
+      )
     },
-    [audioOut, synth]
+    [audioOut, synth, updateParam]
   )
   const midi = useMidiInput({
     onUpdateParam: updateParam,
@@ -45,6 +78,15 @@ const App: React.FC = () => {
     onNoteOff: synth.noteOff,
     onCC: handleCC,
   })
+
+  useEffect(() => {
+    if (midi.status !== 'connected') return
+    for (const node of nodesRef.current) {
+      if (node.type === 'midi-cc') {
+        midi.sendCC(node.params.channel ?? 0, node.params.cc ?? 1, node.params.lastValue ?? 0)
+      }
+    }
+  }, [midi.status, midi.deviceNames, midi.sendCC])
 
   const toggleAudioOut = useCallback((id: string) => {
     setPlayingAudioIds((prev) => {

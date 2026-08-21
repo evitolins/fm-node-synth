@@ -40,7 +40,7 @@ Combine and transform signals:
 | Node | Outputs / Params | Description |
 |------|-------------------|-------------|
 | **MIDI Note** | outputs: `pitch`, `velocity`, `gate` — params: `previewFrequency`, `previewVelocity`, `previewGate` | One node, three independent outputs for whichever voice is currently sounding — no need to chain a separate node per value. With no MIDI hardware connected (or in a chart preview), each output falls back to its `preview*` param so a patch's shape stays visible |
-| **MIDI CC** | `channel` (0=omni), `cc`, `min`, `max` | Emits a live-updating value from a MIDI knob/fader, scaled from `min` to `max`. Click **Learn** on the card, then move the physical control — its channel and CC number fill in automatically |
+| **MIDI CC** | `channel` (0=omni), `cc`, `min`, `max` | Emits a live-updating value from a MIDI knob/fader, scaled from `min` to `max`. Click **Learn** on the card, then move the physical control — its channel and CC number fill in automatically. Its last value persists across reload and shared URLs, and is pushed back to hardware that supports feedback (motorized faders, LED rings) on connect |
 | **Envelope** | `attack`, `decay`, `sustain`, `release` | Standard ADSR shaping applied to its `in` signal. `sustain > 0` holds at that level until note-off, then releases; `sustain = 0` gives a fixed-length percussive pluck. With no active voice (chart preview), synthesizes a held note so the attack→decay→sustain shape stays visible |
 | **Synth Out** | `channel` (0=omni), `gain` | Polyphonic MIDI-triggered playback: renders every currently-held/releasing voice through its input subgraph and mixes them, on a Play/Stop toggle. Multiple Synth Out nodes on different `channel` values behave as separate instruments (basic multi-timbral setup) |
 
@@ -70,6 +70,7 @@ Combine and transform signals:
 - **Connect MIDI** — Click the status readout (top right) to request Web MIDI access; it shows "not supported" in browsers without the API (Safari/Firefox), and the connected device name(s) with a brief flash on incoming activity once connected. All connected inputs are merged automatically — no per-device selection UI
 - **Note triggering** — Wire a **MIDI Note** node's `pitch`/`velocity`/`gate` outputs into an oscillator → **Envelope** → **Synth Out** chain, then play notes on a connected controller. Overlapping notes are fully polyphonic; retriggering an already-sounding note steals/restarts that voice rather than layering a new one
 - **CC wiring** — Wire a **MIDI CC** node's output into any param (like any other signal) for live knob control; use **Learn** to fill in its `channel`/`cc` from a physical control instead of typing MIDI numbers by hand
+- **CC persistence** — Each MIDI CC node's last value is saved into the graph (debounced) and survives reload or opening a shared URL, instead of resetting to `min`. On connect (or when a new device is plugged in), that saved value is also pushed back out to any hardware that supports feedback — best-effort, since visible behavior depends entirely on the controller
 - **Voice cleanup** — A released voice is dropped shortly after its output goes silent, with a 30-second hard safety timeout regardless of envelope shape, so a stuck note or an un-enveloped patch can't accumulate voices indefinitely
 
 ### Shareable State
@@ -99,9 +100,11 @@ src/
 │   └── index.ts              # Core TypeScript definitions
 ├── hooks/
 │   ├── useNodeGraph.ts       # React state for nodes, edges, and graph mutations
-│   ├── useAudioOut.ts        # AudioWorklet playback engine for Audio Out nodes
-│   ├── useMidiInput.ts       # Web MIDI device lifecycle, status, CC values, Learn arbitration
-│   ├── useMidiSynth.ts       # AudioWorklet playback engine for Synth Out nodes
+│   ├── useWorkletVoices.ts   # Shared voice create/teardown/graph-push/gain-refresh, parameterized by processor
+│   ├── useAudioOut.ts        # useWorkletVoices wrapper for Audio Out nodes
+│   ├── useMidiInput.ts       # Web MIDI device lifecycle, status, CC values, Learn arbitration, output/sendCC for hardware feedback
+│   ├── useMidiSynth.ts       # useWorkletVoices wrapper for Synth Out nodes
+│   ├── usePortPositions.ts   # Measures real rendered port-dot positions for EdgeLayer
 │   └── useUrlSync.ts         # Debounced graph → URL hash sync
 ├── lib/
 │   ├── evaluator.ts          # Recursive math evaluation engine (shared evaluateNode) — pure, no React
