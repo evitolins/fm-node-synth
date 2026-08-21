@@ -7,6 +7,7 @@ export interface NodeTemplate {
   params: string[]
   color: string
   paramDefaults: Record<string, number>
+  paramStep?: Partial<Record<string, number>>
 }
 
 export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
@@ -93,6 +94,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     params: ['channel', 'cc', 'min', 'max'],
     color: '#facc15',
     paramDefaults: { channel: 0, cc: 1, min: 0, max: 1 },
+    paramStep: { channel: 1, cc: 1 },
   },
   envelope: {
     label: 'Envelope',
@@ -112,5 +114,6 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     params: ['channel', 'gain'],
     color: '#a3e635',
     paramDefaults: { channel: 0, gain: 0.3 },
+    paramStep: { channel: 1 },
   },
 }

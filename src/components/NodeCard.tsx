@@ -216,6 +216,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
         const fallback = node.params[p] ?? tmpl.paramDefaults[p] ?? 0
         const wired = edges.some((e) => e.to === node.id && e.toInput === p)
         const liveValue = wired ? resolveWiredParam(node, nodes, edges, p, fallback, 0, { ccValues }) : fallback
+        const step = tmpl.paramStep?.[p] ?? 0.1
         return (
           <div key={p} style={{ marginBottom: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
@@ -229,14 +230,18 @@ const NodeCard: React.FC<NodeCardProps> = ({
             </div>
             <input
               type="number"
-              step={0.1}
+              step={step}
               // readOnly, not disabled — disabled inputs get a browser-controlled
               // text color (via -webkit-text-fill-color) that ignores the custom
               // `color` below, making the live value unreadable in this dark theme.
               readOnly={wired}
               tabIndex={wired ? -1 : undefined}
               value={wired ? Number(liveValue.toFixed(3)) : fallback}
-              onChange={(e) => !wired && onUpdateParam(node.id, p, parseFloat(e.target.value) || 0)}
+              onChange={(e) => {
+                if (wired) return
+                const raw = parseFloat(e.target.value) || 0
+                onUpdateParam(node.id, p, step >= 1 ? Math.round(raw) : raw)
+              }}
               style={{
                 width: '100%',
                 background: '#0f172a',

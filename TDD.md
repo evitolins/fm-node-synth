@@ -42,7 +42,7 @@ EdgeDef  { from, fromOutput?: string /* default 'out' */, to, toInput }
 ```
 
 - `NodeType` is one of 12 values (`sine`, `square`, `ease-in-out`, `sum`, `multiply`, `constant`, `output`, `audio-out`, `midi-note`, `midi-cc`, `envelope`, `synth-out`).
-- `src/lib/nodeTemplates.ts` is the single source of truth for each type's shape — `inputs: string[]`, `outputs: string[]`, `params: string[]`, `paramDefaults`, and display `color`. `NodeCard`, `EdgeLayer`, `Toolbar`, and `useNodeGraph` all read from this one map instead of duplicating it.
+- `src/lib/nodeTemplates.ts` is the single source of truth for each type's shape — `inputs: string[]`, `outputs: string[]`, `params: string[]`, `paramDefaults`, an optional `paramStep` (per-param input step, e.g. whole-number MIDI channel/CC fields), and display `color`. `NodeCard`, `EdgeLayer`, `Toolbar`, and `useNodeGraph` all read from this one map instead of duplicating it.
 - Every param also gets a port dot and can be wired like a structural input (`resolveWiredParam`) — this is how a `midi-cc` node modulates a `Sine`'s `frequency`, for example.
 - `EdgeDef.fromOutput` supports **multi-output nodes** (currently just `midi-note`, exposing `pitch`/`velocity`/`gate` independently). It defaults to `'out'` wherever read, so pre-existing single-output edges need no migration.
 
