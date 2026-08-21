@@ -102,7 +102,7 @@ export function evaluateNode(
     case 'sum':
       return getMultiInputSlots(node.id, edges).reduce((total, slot) => total + getInput(slot), 0)
     case 'multiply':
-      return getInput('a') * getInput('b')
+      return getInput('a', node.params.a ?? 0) * getInput('b', node.params.b ?? 0)
     case 'output':
       // Output is a pure sink now — CurvePreview evaluates each connected
       // input edge's source directly to render one line per channel.

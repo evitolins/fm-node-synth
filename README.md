@@ -26,7 +26,7 @@ Combine and transform signals:
 | Node | Inputs | Description |
 |------|--------|-------------|
 | **Sum** | `in0`, `in1`, ... | Adds any number of input signals (auto-adds a slot as you wire more in) |
-| **Multiply** | `a`, `b` | Multiplies two input signals |
+| **Multiply** | `a`, `b` | Multiplies `a` and `b` — each is typeable like Constant's `value`, or wireable for a live modulated input |
 
 ### Utility Nodes
 

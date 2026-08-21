@@ -44,11 +44,11 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
   },
   multiply: {
     label: 'Multiply',
-    inputs: ['a', 'b'],
+    inputs: [],
     outputs: ['out'],
-    params: [],
+    params: ['a', 'b'],
     color: '#f59e0b',
-    paramDefaults: {},
+    paramDefaults: { a: 0, b: 0 },
   },
   constant: {
     label: 'Constant',

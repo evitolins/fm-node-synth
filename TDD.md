@@ -58,7 +58,7 @@ flowchart TD
     Mark --> Switch{"switch(node.type)"}
     Switch -->|sine/square/ease| Leaf["compute from t\n+ getInput(param)"]
     Switch -->|sum| SumN["getMultiInputSlots(node.id, edges)\n.reduce(sum over getInput(slot))"]
-    Switch -->|multiply| Combine["getInput('a') * getInput('b')"]
+    Switch -->|multiply| Combine["getInput('a', params.a) *\ngetInput('b', params.b)"]
     Switch -->|midi-note| Voice["read ctx.voice\n(branch on outputKey)"]
     Switch -->|midi-cc| CC["read ctx.ccValues\nkey = channel:cc"]
     Switch -->|envelope| Env["getInput('in') *\ncomputeAdsrLevel(ctx.voice, t)"]
