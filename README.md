@@ -35,6 +35,11 @@ Combine and transform signals:
 | **Constant** | `value` | Emits a fixed numeric value |
 | **Output** | — | Drives an embedded, navigable curve preview in its own card; accepts N inputs, auto-extending as you wire them |
 | **Audio Out** | `gain` | Plays its connected signal through a real-time AudioWorklet on a Play/Stop toggle; accepts one input |
+| **Clamp** | `min`, `max` | Restricts its `in` signal to the `[min, max]` range |
+| **Remap** | `inMin`, `inMax`, `outMin`, `outMax` | Rescales its `in` signal from one range to another (not clamped to the output range — chain a Clamp for hard bounds) |
+| **Round** | — | Rounds its `in` signal to the nearest whole number |
+| **Floor** | — | Rounds its `in` signal down to the nearest whole number |
+| **Ceil** | — | Rounds its `in` signal up to the nearest whole number |
 
 ### MIDI Nodes
 | Node | Outputs / Params | Description |

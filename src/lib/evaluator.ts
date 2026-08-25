@@ -138,6 +138,30 @@ export function evaluateNode(
     }
     case 'synth-out':
       return getInput('in')
+    case 'clamp': {
+      const v = getInput('in', 0)
+      const min = getInput('min', node.params.min ?? -1)
+      const max = getInput('max', node.params.max ?? 1)
+      return Math.min(max, Math.max(min, v))
+    }
+    case 'remap': {
+      const v = getInput('in', 0)
+      const inMin = getInput('inMin', node.params.inMin ?? -1)
+      const inMax = getInput('inMax', node.params.inMax ?? 1)
+      const outMin = getInput('outMin', node.params.outMin ?? 0)
+      const outMax = getInput('outMax', node.params.outMax ?? 1)
+      if (inMax === inMin) return outMin
+      const frac = (v - inMin) / (inMax - inMin)
+      // Not clamped to [outMin, outMax] — chain a Clamp node for hard bounds,
+      // matching how map() works in Processing/Arduino/p5.
+      return outMin + frac * (outMax - outMin)
+    }
+    case 'round':
+      return Math.round(getInput('in', 0))
+    case 'floor':
+      return Math.floor(getInput('in', 0))
+    case 'ceil':
+      return Math.ceil(getInput('in', 0))
     default:
       return 0
   }

@@ -11,6 +11,11 @@ export type NodeType =
   | 'midi-cc'
   | 'envelope'
   | 'synth-out'
+  | 'clamp'
+  | 'remap'
+  | 'round'
+  | 'floor'
+  | 'ceil'
 
 export interface NodeDef {
   id: string
