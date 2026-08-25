@@ -4,15 +4,21 @@ import { decodeGraphFromUrl } from '../lib/urlState'
 import { NODE_TEMPLATES } from '../lib/nodeTemplates'
 
 const DEMO_NODES: NodeDef[] = [
-  { id: 'n1', type: 'sine', x: 80, y: 120, params: { frequency: 1, amplitude: 1, phase: 0 } },
-  { id: 'n2', type: 'sine', x: 80, y: 280, params: { frequency: 3, amplitude: 0.3, phase: 0 } },
-  { id: 'n3', type: 'sum', x: 340, y: 180, params: {} },
-  { id: 'n4', type: 'output', x: 560, y: 180, params: {} },
+  { id: 'n1', type: 'sine', x: 267, y: 111, params: { frequency: 100, amplitude: 1, phase: 0 } },
+  { id: 'n2', type: 'sine', x: 274, y: 447, params: { frequency: 300, amplitude: 0.3, phase: 0 } },
+  { id: 'n3', type: 'sum', x: 493, y: 336, params: {} },
+  { id: 'n4', type: 'output', x: 1003, y: 168, params: {} },
+  { id: 'n1787692984308', type: 'audio-out', x: 718.0547045108003, y: 473.89257647585146, params: { gain: 0.3 } },
+  { id: 'n1787693014753', type: 'sine', x: 39.69639844855118, y: 280.94571257417374, params: { frequency: 1, amplitude: 1, phase: 0 } },
 ]
 const DEMO_EDGES: EdgeDef[] = [
   { from: 'n1', to: 'n3', toInput: 'a' },
   { from: 'n2', to: 'n3', toInput: 'b' },
   { from: 'n3', to: 'n4', toInput: 'in0' },
+  { from: 'n1', fromOutput: 'out', to: 'n3', toInput: 'in0' },
+  { from: 'n2', fromOutput: 'out', to: 'n3', toInput: 'in1' },
+  { from: 'n3', fromOutput: 'out', to: 'n1787692984308', toInput: 'in' },
+  { from: 'n1787693014753', fromOutput: 'out', to: 'n2', toInput: 'amplitude' },
 ]
 
 export function useNodeGraph() {
