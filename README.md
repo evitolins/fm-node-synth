@@ -90,6 +90,7 @@ Combine and transform signals:
 - **Click to disconnect** — Click an already-connected input or param port to remove that wire
 - **Inline parameter editing** — Click any numeric field and type to adjust values in real time
 - **Delete nodes** — Click the ✕ button on any node card
+- **Duplicate nodes** — Click the ⧉ button on any node card to copy it (offset position, same param values, no wires — inputs and outputs both start unconnected)
 - **Cycle detection** — The evaluator guards against circular graph connections
 - **Multi-output nodes** — A node can expose more than one output port (currently just **MIDI Note**'s `pitch`/`velocity`/`gate`); each output row gets its own labeled port dot, wired independently to different destinations
 

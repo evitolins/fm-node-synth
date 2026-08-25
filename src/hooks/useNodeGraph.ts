@@ -49,6 +49,14 @@ export function useNodeGraph() {
     setEdges((prev) => prev.filter((e) => e.from !== id && e.to !== id))
   }, [])
 
+  const duplicateNode = useCallback((id: string) => {
+    setNodes((prev) => {
+      const source = prev.find((n) => n.id === id)
+      if (!source) return prev
+      return [...prev, { ...source, id: `n${Date.now()}`, x: source.x + 24, y: source.y + 24, params: { ...source.params } }]
+    })
+  }, [])
+
   const addEdge = useCallback((from: string, fromOutput: string, to: string, toInput: string) => {
     setEdges((prev) => {
       const existing = prev.find((e) => e.to === to && e.toInput === toInput)
@@ -70,6 +78,7 @@ export function useNodeGraph() {
     updateNodePos,
     updateParam,
     deleteNode,
+    duplicateNode,
     addEdge,
     removeEdge,
   }

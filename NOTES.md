@@ -36,7 +36,7 @@
 - [ ] Feature: Consider possibility for intentional feedback behavior
   - [ ] Allow input -> output wiring
 
-- [ ] Feature: Add Duplicate node
+- [x] Feature: Add Duplicate node
 - [ ] Refine: Color code node colors, clarifying between inputs and outputs
 - [ ] Refine: Color code node inputs/outputs, clarifying between audio vs note
 

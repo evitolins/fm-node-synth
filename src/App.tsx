@@ -18,6 +18,7 @@ const App: React.FC = () => {
     updateNodePos,
     updateParam,
     deleteNode,
+    duplicateNode,
     addEdge,
     removeEdge,
   } = useNodeGraph()
@@ -220,6 +221,7 @@ const App: React.FC = () => {
           onPortMouseDown={handlePortMouseDown}
           onPortMouseUp={handlePortMouseUp}
           onDelete={handleDeleteNode}
+          onDuplicate={duplicateNode}
           onToggleAudio={toggleAudioOut}
           onToggleSynth={toggleSynthOut}
           onStartLearning={midi.startLearning}

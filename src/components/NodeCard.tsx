@@ -21,6 +21,7 @@ interface NodeCardProps {
   onPortMouseDown: (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => void
   onPortMouseUp: (nodeId: string, port: string, isInput: boolean) => void
   onDelete: (id: string) => void
+  onDuplicate: (id: string) => void
   onToggleAudio: (id: string) => void
   onToggleSynth: (id: string) => void
   onStartLearning: (id: string) => void
@@ -42,6 +43,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
   onPortMouseDown,
   onPortMouseUp,
   onDelete,
+  onDuplicate,
   onToggleAudio,
   onToggleSynth,
   onStartLearning,
@@ -102,12 +104,20 @@ const NodeCard: React.FC<NodeCardProps> = ({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <span style={{ fontWeight: 700, fontSize: 13, color: tmpl.color }}>{tmpl.label}</span>
-        <button
-          onClick={(e) => { e.stopPropagation(); onDelete(node.id); }}
-          style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
-        >
-          ✕
-        </button>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDuplicate(node.id); }}
+            style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
+          >
+            ⧉
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDelete(node.id); }}
+            style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
+          >
+            ✕
+          </button>
+        </div>
       </div>
 
       {inputKeys.length > 0 && (
