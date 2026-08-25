@@ -100,9 +100,10 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     label: 'Envelope',
     inputs: ['in'],
     outputs: ['out'],
-    params: ['attack', 'decay', 'sustain', 'release'],
+    params: ['attack', 'decay', 'sustain', 'release', 'easing'],
     color: '#14b8a6',
-    paramDefaults: { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.2 },
+    paramDefaults: { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.2, easing: 0 },
+    paramStep: { easing: 1 },
   },
   'synth-out': {
     label: 'Synth Out',

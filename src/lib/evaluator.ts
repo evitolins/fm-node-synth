@@ -14,13 +14,20 @@ export interface EvalContext {
   ccValues?: ReadonlyMap<string, number> // key `${channel}:${cc}`, normalized 0..1
 }
 
+// Same cubic as the 'ease-in-out' node — reused here as an alternate shape
+// for ADSR ramp segments instead of a raw linear fraction.
+function easeProgress(x: number, eased: boolean): number {
+  if (!eased) return x
+  return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2
+}
+
 // Level of a plain attack->decay->sustain ramp (no release) at a given
 // elapsed time — used both for the held portion of a note and, during
 // release, to reconstruct the level release should start from.
-function attackDecayLevel(elapsed: number, attack: number, decay: number, sustain: number): number {
-  if (elapsed < attack) return attack > 0 ? elapsed / attack : 1
+function attackDecayLevel(elapsed: number, attack: number, decay: number, sustain: number, eased: boolean): number {
+  if (elapsed < attack) return attack > 0 ? easeProgress(elapsed / attack, eased) : 1
   const sinceDecayStart = elapsed - attack
-  if (sinceDecayStart < decay) return decay > 0 ? 1 - (1 - sustain) * (sinceDecayStart / decay) : sustain
+  if (sinceDecayStart < decay) return decay > 0 ? 1 - (1 - sustain) * easeProgress(sinceDecayStart / decay, eased) : sustain
   return sustain
 }
 
@@ -34,7 +41,8 @@ export function computeAdsrLevel(
   attack: number,
   decay: number,
   sustain: number,
-  release: number
+  release: number,
+  eased = false
 ): number {
   // No voice (chart preview, or a param resolved outside a worklet voice) —
   // synthesize a held note so the shape (attack -> decay -> sustain) is
@@ -42,16 +50,16 @@ export function computeAdsrLevel(
   const v = voice ?? { frequency: 0, velocity: 1, gateOpen: true, noteOnTime: 0, noteOffTime: null }
 
   if (v.gateOpen || v.noteOffTime === null) {
-    return attackDecayLevel(Math.max(0, t - v.noteOnTime), attack, decay, sustain)
+    return attackDecayLevel(Math.max(0, t - v.noteOnTime), attack, decay, sustain, eased)
   }
 
   // Released: ramp from whatever level the note was at the instant of
   // release down to 0 — recomputed from the same formula rather than a
   // stored snapshot, which is exactly the correct release-start level.
-  const levelAtRelease = attackDecayLevel(Math.max(0, v.noteOffTime - v.noteOnTime), attack, decay, sustain)
+  const levelAtRelease = attackDecayLevel(Math.max(0, v.noteOffTime - v.noteOnTime), attack, decay, sustain, eased)
   const sinceRelease = t - v.noteOffTime
   if (release <= 0 || sinceRelease >= release) return 0
-  return levelAtRelease * (1 - sinceRelease / release)
+  return levelAtRelease * (1 - easeProgress(sinceRelease / release, eased))
 }
 
 export function evaluateNode(
@@ -134,7 +142,8 @@ export function evaluateNode(
       const d = getInput('decay', node.params.decay ?? 0.1)
       const s = getInput('sustain', node.params.sustain ?? 0.7)
       const r = getInput('release', node.params.release ?? 0.2)
-      return getInput('in', 0) * computeAdsrLevel(ctx?.voice, t, a, d, s, r)
+      const eased = getInput('easing', node.params.easing ?? 0) >= 0.5
+      return getInput('in', 0) * computeAdsrLevel(ctx?.voice, t, a, d, s, r, eased)
     }
     case 'synth-out':
       return getInput('in')

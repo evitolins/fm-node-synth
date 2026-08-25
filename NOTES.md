@@ -6,7 +6,7 @@
   - [x] should allow for >=2 inputs
 - [ ] "Envelope" node
   - [ ] should have optional output built in to show it's curve
-  - [ ] can we add any smoothness to the  curve transitions? (aka less linear)
+  - [x] can we add any smoothness to the  curve transitions? (aka less linear)
 - [ ] "Synth out" node
   - [ ] Purpose and functionality of "channel" parameter is not clear
 - [ ] "Sine" and "Square" nodes
