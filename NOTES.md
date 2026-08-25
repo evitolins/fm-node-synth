@@ -31,6 +31,8 @@
 
 - [x] Issue: Wire does not visually align to a "MIDI CC" node's outputs pink dot
 - [ ] Feature: Allow hover behavior on node connection curve
+  - [ ] Hovering over an input or output should highlight the connected wires
+  - [ ] 
   - [ ] select wires
   - [ ] allow deleting wires based on selection
 - [ ] Feature: Consider possibility for intentional feedback behavior
@@ -61,15 +63,20 @@ Effects nodes
 - [ ] compressor
 - [ ] pan
 - [ ] gain (maybe not)
+- [ ] low pass
+- [ ] high pass
+- [ ] mixer (2 inputs, one blend channel)
 
 Util nodes
 - [x] clamp
 - [x] remap
 - [ ] limit
 - [x] round/floor/ceil
+- [ ] abs
 
 
 
 ## Code
 
 - [x] "useMidiSynth" and "useAudioOut" hooks are almost identical. we should consider consolidating code to share all overlapping logic
+- [x] add Github action to deploy app using Github pages

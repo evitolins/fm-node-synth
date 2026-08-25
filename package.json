@@ -1,11 +1,12 @@
 {
-  "name": "node-curve-editor",
+  "name": "fm-node-synth",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:gh-pages": "tsc && vite build --base=/fm-node-synth/",
     "preview": "vite preview"
   },
   "dependencies": {

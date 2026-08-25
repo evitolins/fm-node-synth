@@ -152,9 +152,9 @@ src/
 ### Installation
 
 ```bash
-# Extract the project
-unzip node-curve-editor.zip
-cd node-curve-editor
+# Clone the repo
+git clone https://github.com/<your-username>/fm-node-synth.git
+cd fm-node-synth
 
 # Install dependencies
 npm install
@@ -172,6 +172,12 @@ npm run build
 ```
 
 Static files are output to the `dist/` directory.
+
+### Deployment
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the app and publishes `dist/` to GitHub Pages via `actions/deploy-pages`. One-time setup in the repo's GitHub settings: **Settings → Pages → Source → GitHub Actions**. Once enabled, the app is served at `https://<your-username>.github.io/fm-node-synth/`.
+
+The workflow builds with `npm run build:gh-pages`, which passes `--base=/fm-node-synth/` to `vite build` since GitHub Pages serves project sites from that subpath. Local `npm run build`/`npm run dev`/`npm run preview` are unaffected and stay at `/`.
 
 ---
 
