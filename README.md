@@ -1,4 +1,4 @@
-# Node Curve Editor
+# FM Node Synth
 
 A lightweight, interactive node-based function curve editor built with **React 18**, **TypeScript**, and **Vite**. Create, wire, and visualize mathematical function curves in real time using a visual graph interface.
 
@@ -14,40 +14,40 @@ A lightweight, interactive node-based function curve editor built with **React 1
 ### Function Nodes
 Generate periodic and easing curves with adjustable parameters:
 
-| Node | Parameters | Description |
-|------|------------|-------------|
-| **Sine** | `frequency`, `amplitude`, `phase` | Standard sinusoidal wave |
-| **Square** | `frequency`, `amplitude`, `duty` | Square wave with configurable duty cycle (0–1) |
-| **Ease In-Out** | `amplitude`, `phase` | Smooth S-curve easing function |
+| Node            | Parameters                        | Description                                    |
+| --------------- | --------------------------------- | ---------------------------------------------- |
+| **Sine**        | `frequency`, `amplitude`, `phase` | Standard sinusoidal wave                       |
+| **Square**      | `frequency`, `amplitude`, `duty`  | Square wave with configurable duty cycle (0–1) |
+| **Ease In-Out** | `amplitude`, `phase`              | Smooth S-curve easing function                 |
 
 ### Math Nodes
 Combine and transform signals:
 
-| Node | Inputs | Description |
-|------|--------|-------------|
-| **Sum** | `in0`, `in1`, ... | Adds any number of input signals (auto-adds a slot as you wire more in) |
-| **Multiply** | `a`, `b` | Multiplies `a` and `b` — each is typeable like Constant's `value`, or wireable for a live modulated input |
+| Node         | Inputs            | Description                                                                                               |
+| ------------ | ----------------- | --------------------------------------------------------------------------------------------------------- |
+| **Sum**      | `in0`, `in1`, ... | Adds any number of input signals (auto-adds a slot as you wire more in)                                   |
+| **Multiply** | `a`, `b`          | Multiplies `a` and `b` — each is typeable like Constant's `value`, or wireable for a live modulated input |
 
 ### Utility Nodes
 
-| Node | Parameters | Description |
-|------|------------|-------------|
-| **Constant** | `value` | Emits a fixed numeric value |
-| **Output** | — | Drives an embedded, navigable curve preview in its own card; accepts N inputs, auto-extending as you wire them |
-| **Audio Out** | `gain` | Plays its connected signal through a real-time AudioWorklet on a Play/Stop toggle; accepts one input |
-| **Clamp** | `min`, `max` | Restricts its `in` signal to the `[min, max]` range |
-| **Remap** | `inMin`, `inMax`, `outMin`, `outMax` | Rescales its `in` signal from one range to another (not clamped to the output range — chain a Clamp for hard bounds) |
-| **Round** | — | Rounds its `in` signal to the nearest whole number |
-| **Floor** | — | Rounds its `in` signal down to the nearest whole number |
-| **Ceil** | — | Rounds its `in` signal up to the nearest whole number |
+| Node          | Parameters                           | Description                                                                                                          |
+| ------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| **Constant**  | `value`                              | Emits a fixed numeric value                                                                                          |
+| **Output**    | —                                    | Drives an embedded, navigable curve preview in its own card; accepts N inputs, auto-extending as you wire them       |
+| **Audio Out** | `gain`                               | Plays its connected signal through a real-time AudioWorklet on a Play/Stop toggle; accepts one input                 |
+| **Clamp**     | `min`, `max`                         | Restricts its `in` signal to the `[min, max]` range                                                                  |
+| **Remap**     | `inMin`, `inMax`, `outMin`, `outMax` | Rescales its `in` signal from one range to another (not clamped to the output range — chain a Clamp for hard bounds) |
+| **Round**     | —                                    | Rounds its `in` signal to the nearest whole number                                                                   |
+| **Floor**     | —                                    | Rounds its `in` signal down to the nearest whole number                                                              |
+| **Ceil**      | —                                    | Rounds its `in` signal up to the nearest whole number                                                                |
 
 ### MIDI Nodes
-| Node | Outputs / Params | Description |
-|------|-------------------|-------------|
-| **MIDI Note** | outputs: `pitch`, `velocity`, `gate` — params: `previewFrequency`, `previewVelocity`, `previewGate` | One node, three independent outputs for whichever voice is currently sounding — no need to chain a separate node per value. With no MIDI hardware connected (or in a chart preview), each output falls back to its `preview*` param so a patch's shape stays visible |
-| **MIDI CC** | `channel` (0=omni), `cc`, `min`, `max` | Emits a live-updating value from a MIDI knob/fader, scaled from `min` to `max`. Click **Learn** on the card, then move the physical control — its channel and CC number fill in automatically. Its last value persists across reload and shared URLs, and is pushed back to hardware that supports feedback (motorized faders, LED rings) on connect |
-| **Envelope** | `attack`, `decay`, `sustain`, `release`, `easing` | Standard ADSR shaping applied to its `in` signal. `sustain > 0` holds at that level until note-off, then releases; `sustain = 0` gives a fixed-length percussive pluck. `easing` (0=linear, 1=eased) swaps every ramp segment's straight line for the same S-curve used by the Ease In-Out node. With no active voice (chart preview), synthesizes a held note so the attack→decay→sustain shape stays visible |
-| **Synth Out** | `channel` (0=omni), `gain` | Polyphonic MIDI-triggered playback: renders every currently-held/releasing voice through its input subgraph and mixes them, on a Play/Stop toggle. Multiple Synth Out nodes on different `channel` values behave as separate instruments (basic multi-timbral setup) |
+| Node          | Outputs / Params                                                                                    | Description                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MIDI Note** | outputs: `pitch`, `velocity`, `gate` — params: `previewFrequency`, `previewVelocity`, `previewGate` | One node, three independent outputs for whichever voice is currently sounding — no need to chain a separate node per value. With no MIDI hardware connected (or in a chart preview), each output falls back to its `preview*` param so a patch's shape stays visible                                                                                                                                           |
+| **MIDI CC**   | `channel` (0=omni), `cc`, `min`, `max`                                                              | Emits a live-updating value from a MIDI knob/fader, scaled from `min` to `max`. Click **Learn** on the card, then move the physical control — its channel and CC number fill in automatically. Its last value persists across reload and shared URLs, and is pushed back to hardware that supports feedback (motorized faders, LED rings) on connect                                                           |
+| **Envelope**  | `attack`, `decay`, `sustain`, `release`, `easing`                                                   | Standard ADSR shaping applied to its `in` signal. `sustain > 0` holds at that level until note-off, then releases; `sustain = 0` gives a fixed-length percussive pluck. `easing` (0=linear, 1=eased) swaps every ramp segment's straight line for the same S-curve used by the Ease In-Out node. With no active voice (chart preview), synthesizes a held note so the attack→decay→sustain shape stays visible |
+| **Synth Out** | `channel` (0=omni), `gain`                                                                          | Polyphonic MIDI-triggered playback: renders every currently-held/releasing voice through its input subgraph and mixes them, on a Play/Stop toggle. Multiple Synth Out nodes on different `channel` values behave as separate instruments (basic multi-timbral setup)                                                                                                                                           |
 
 ### Real-Time Visualization
 - **Embedded curve preview** — Every Output node shows its own live SVG chart, so multiple Output nodes each visualize their own branch independently
@@ -230,15 +230,15 @@ The 1Hz sine modulates the 300Hz carrier's `amplitude` param, giving a slow trem
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|------------|
-| Framework | React 18 (StrictMode) |
-| Language | TypeScript 5.5 |
-| Build Tool | Vite 5 |
-| Visualization | D3.js 7 (line generator, linear scales) |
-| Audio | Web Audio API + AudioWorklet (native, no dependency) |
-| MIDI | Web MIDI API (native, no dependency — Chrome/Edge only, not Safari/Firefox) |
-| Styling | Inline CSS (no CSS-in-JS library) |
+| Layer         | Technology                                                                  |
+| ------------- | --------------------------------------------------------------------------- |
+| Framework     | React 18 (StrictMode)                                                       |
+| Language      | TypeScript 5.5                                                              |
+| Build Tool    | Vite 5                                                                      |
+| Visualization | D3.js 7 (line generator, linear scales)                                     |
+| Audio         | Web Audio API + AudioWorklet (native, no dependency)                        |
+| MIDI          | Web MIDI API (native, no dependency — Chrome/Edge only, not Safari/Firefox) |
+| Styling       | Inline CSS (no CSS-in-JS library)                                           |
 
 ---
 

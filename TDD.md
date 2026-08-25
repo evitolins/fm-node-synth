@@ -1,4 +1,4 @@
-# Technical Design Document — Node Curve Editor
+# Technical Design Document — FM Node Synth
 
 Internal architecture reference. For the user-facing feature list and node catalog, see [README.md](README.md).
 

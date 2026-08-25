@@ -55,6 +55,9 @@
   - [ ] Add zoom feature
   - [ ] Add layout cleanup function
 
+- [ ] Presets dropdown - leverage local storage
+  - [ ] save preset
+  - [ ] remove current preset
 
 ### New node types
 Effects nodes
