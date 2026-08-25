@@ -55,6 +55,7 @@ Combine and transform signals:
 - **300-sample resolution** with smooth SVG path rendering, resampled to whatever time range is currently in view
 - **Pan & zoom** — Drag the chart to pan; scroll to zoom the time axis; Shift+scroll to zoom the amplitude axis independently, anchored at the cursor
 - **Hover readout** — Moving the mouse over a chart shows a crosshair with every connected channel's `(x, y)` value at that point, color-matched to its line
+- **Per-channel visibility** — Click a channel's color dot (top-left) to hide/show its line; a hidden channel is also excluded from the hover readout. Purely visual — sampling keeps running for every channel, so toggling never re-triggers the chart to resample
 - **Fit button** — Rescales the amplitude axis to fit all currently visible channels
 - **Reset button** — Restores the default view (`x: [0, 1]`, `y: [-1.2, 1.2]`) after panning or zooming
 - **Origin marker** — Faint lines at `y=0` (amplitude) and `x=0` (time) cross at a labeled `0`, so the origin stays visible as a fixed reference point even after panning

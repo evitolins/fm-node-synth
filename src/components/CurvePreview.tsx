@@ -39,6 +39,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
   const [xDomain, setXDomain] = useState<Domain>([0, 1])
   const [yDomain, setYDomain] = useState<Domain>([-1.2, 1.2])
   const [hover, setHover] = useState<{ screenX: number; t: number; values: HoverValue[] } | null>(null)
+  const [hiddenChannels, setHiddenChannels] = useState<Set<string>>(new Set())
 
   const svgRef = useRef<SVGSVGElement>(null)
   const panRef = useRef<{ startX: number; startY: number; startXDomain: Domain; startYDomain: Domain } | null>(null)
@@ -127,7 +128,9 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     const rect = e.currentTarget.getBoundingClientRect()
     const mouseX = clamp(e.clientX - rect.left, 0, size.width)
     const t = xScale.invert(mouseX)
-    const values = channels.map((ch) => ({ key: ch.key, color: ch.color, value: evaluateNode(ch.source, nodes, edges, t, undefined, { ccValues }, ch.sourceOutput) }))
+    const values = channels
+      .filter((ch) => !hiddenChannels.has(ch.key))
+      .map((ch) => ({ key: ch.key, color: ch.color, value: evaluateNode(ch.source, nodes, edges, t, undefined, { ccValues }, ch.sourceOutput) }))
     setHover({ screenX: mouseX, t, values })
   }
 
@@ -157,6 +160,16 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     e.stopPropagation()
     setXDomain([0, 1])
     setYDomain([-1.2, 1.2])
+  }
+
+  const toggleChannel = (e: React.MouseEvent, key: string) => {
+    e.stopPropagation()
+    setHiddenChannels((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
   }
 
   const handleFit = (e: React.MouseEvent) => {
@@ -189,6 +202,31 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         marginTop: 4,
       }}
     >
+      {channels.length > 0 && (
+        <div style={{ position: 'absolute', top: 4, left: 4, zIndex: 2, display: 'flex', gap: 4 }}>
+          {channels.map((ch) => {
+            const isHidden = hiddenChannels.has(ch.key)
+            return (
+              <button
+                key={ch.key}
+                onClick={(e) => toggleChannel(e, ch.key)}
+                title={isHidden ? 'Show channel' : 'Hide channel'}
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: '50%',
+                  background: isHidden ? 'transparent' : ch.color,
+                  border: `2px solid ${ch.color}`,
+                  opacity: isHidden ? 0.5 : 1,
+                  cursor: 'pointer',
+                  padding: 0,
+                }}
+              />
+            )
+          })}
+        </div>
+      )}
+
       <div style={{ position: 'absolute', top: 4, right: 4, zIndex: 2, display: 'flex', gap: 4 }}>
         <button
           onClick={handleReset}
@@ -239,7 +277,9 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         >
           0
         </text>
-        {paths.map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}
+        {paths
+          .filter((p) => !hiddenChannels.has(p.key))
+          .map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}
         {hover && (
           <>
             <line x1={hover.screenX} y1={0} x2={hover.screenX} y2={size.height} stroke="#475569" strokeWidth={1} strokeDasharray="3,3" />

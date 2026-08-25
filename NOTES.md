@@ -27,7 +27,7 @@
   - [ ] rename to "waveform" or "preview"?
   - [x] add a y-axis 0 value marker
   - [x] add "center" or "reset" button
-  - [ ] toggle on/off view of each input
+  - [x] toggle on/off view of each input
 
 - [x] Issue: Wire does not visually align to a "MIDI CC" node's outputs pink dot
 - [ ] Feature: Allow hover behavior on node connection curve
