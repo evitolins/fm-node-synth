@@ -214,15 +214,17 @@ Just copy the URL — it stays in sync with the graph (positions, params, wiring
 
 ## Default Demo Graph
 
-The editor loads with a pre-built example:
+The editor loads with a pre-built FM-style example:
 
 ```
-Sine (freq=1, amp=1) ──┐
-                       ├──→ Sum ──→ Output
-Sine (freq=3, amp=0.3)─┘
+Sine (freq=100, amp=1) ──────────┐
+                                  ├──→ Sum ──→ Output
+Sine (freq=300, amp=0.3) ─┐      │            │
+    ↑ amplitude           │      │            └──→ Audio Out (gain=0.3)
+Sine (freq=1, amp=1) ──────┘─────┘
 ```
 
-This produces a **fundamental + 3rd harmonic** waveform. Try changing the second sine's frequency to `2` or `5` to see different timbres — or wire it into an **Audio Out** node and raise both frequencies into the audible range (e.g. 220/660) to actually hear it.
+The 1Hz sine modulates the 300Hz carrier's `amplitude` param, giving a slow tremolo on that carrier before it's summed with the 100Hz carrier — both the combined waveform and the audible tone are visible/audible immediately via the Output chart and Audio Out node. Try raising all three frequencies into a more interesting audible relationship, or rewire the modulator into `frequency` instead of `amplitude` for true FM.
 
 ---
 
