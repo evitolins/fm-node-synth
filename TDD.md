@@ -12,7 +12,7 @@ flowchart LR
         Graph["useNodeGraph\n(nodes, edges state)"]
         URL["useUrlSync\n<-> location.hash"]
         MIDI["useMidiInput\n(Web MIDI)"]
-        UI["NodeCard / EdgeLayer /\nCurvePreview / Toolbar"]
+        UI["NodeCard / EdgeLayer /\nCurvePreview / Sidebar"]
         AOut["useAudioOut"]
         Synth["useMidiSynth"]
     end
@@ -41,8 +41,8 @@ NodeDef  { id, type: NodeType, x, y, params: Record<string, number> }
 EdgeDef  { from, fromOutput?: string /* default 'out' */, to, toInput }
 ```
 
-- `NodeType` is one of 12 values (`sine`, `square`, `ease-in-out`, `sum`, `multiply`, `constant`, `output`, `audio-out`, `midi-note`, `midi-cc`, `envelope`, `synth-out`).
-- `src/lib/nodeTemplates.ts` is the single source of truth for each type's shape — `inputs: string[]`, `outputs: string[]`, `params: string[]`, `paramDefaults`, an optional `paramStep` (per-param input step, e.g. whole-number MIDI channel/CC fields), and display `color`. `NodeCard`, `EdgeLayer`, `Toolbar`, and `useNodeGraph` all read from this one map instead of duplicating it.
+- `NodeType` is one of 17 values (`sine`, `square`, `ease-in-out`, `sum`, `multiply`, `constant`, `output`, `audio-out`, `midi-note`, `midi-cc`, `envelope`, `synth-out`, `clamp`, `remap`, `round`, `floor`, `ceil`).
+- `src/lib/nodeTemplates.ts` is the single source of truth for each type's shape — `inputs: string[]`, `outputs: string[]`, `params: string[]`, `paramDefaults`, an optional `paramStep` (per-param input step, e.g. whole-number MIDI channel/CC fields), and a `category` (`generator`/`midi`/`math`/`shaping`/`output`) used to derive display color via `getNodeColor()` from the shared `CATEGORY_COLORS` map, rather than each type carrying its own arbitrary color. `NodeCard`, `Sidebar`, and `useNodeGraph` all read from this one map instead of duplicating it.
 - Every param also gets a port dot and can be wired like a structural input (`resolveWiredParam`) — this is how a `midi-cc` node modulates a `Sine`'s `frequency`, for example.
 - `EdgeDef.fromOutput` supports **multi-output nodes** (currently just `midi-note`, exposing `pitch`/`velocity`/`gate` independently). It defaults to `'out'` wherever read, so pre-existing single-output edges need no migration.
 
@@ -167,7 +167,7 @@ src/
 │   ├── useMidiInput.ts                   # Web MIDI device/event lifecycle; also tracks outputs and exposes sendCC for best-effort hardware feedback
 │   └── usePortPositions.ts               # measures real port-dot positions for EdgeLayer
 ├── components/
-│   ├── NodeCard.tsx, EdgeLayer.tsx, CurvePreview.tsx, Toolbar.tsx
+│   ├── NodeCard.tsx, EdgeLayer.tsx, CurvePreview.tsx, Sidebar.tsx
 │   └── MidiStatus.tsx
 └── App.tsx                      # wires all hooks together, owns interaction state
 ```

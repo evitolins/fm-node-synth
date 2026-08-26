@@ -94,6 +94,7 @@ Combine and transform signals:
 - **Duplicate nodes** — Click the ⧉ button on any node card to copy it (offset position, same param values, no wires — inputs and outputs both start unconnected)
 - **Cycle detection** — The evaluator guards against circular graph connections
 - **Multi-output nodes** — A node can expose more than one output port (currently just **MIDI Note**'s `pitch`/`velocity`/`gate`); each output row gets its own labeled port dot, wired independently to different destinations
+- **Color-coded by category** — Every node card's border/label/accent color reflects its category (Generator, MIDI, Math/Utility, Shaping, Output) rather than an arbitrary per-type color, so related nodes stay visually grouped as the palette grows. Port dots (blue-in/pink-out, plus the rainbow palette on multi-input nodes) are a separate, unaffected convention
 
 ---
 
@@ -127,7 +128,7 @@ src/
 │   ├── NodeCard.tsx          # Draggable node UI with parameter inputs
 │   ├── CurvePreview.tsx      # Embedded, pannable/zoomable D3 signal visualization
 │   ├── EdgeLayer.tsx         # SVG Bezier curve connections
-│   ├── Toolbar.tsx           # Node creation palette
+│   ├── Sidebar.tsx           # Collapsible node-creation palette, grouped by category
 │   └── MidiStatus.tsx        # Persistent MIDI connection/activity readout
 ├── App.tsx                   # Main canvas and event orchestration
 └── main.tsx                  # Application entry point
@@ -184,7 +185,7 @@ The workflow builds with `npm run build:gh-pages`, which passes `--base=/fm-node
 ## Usage Guide
 
 ### 1. Create Nodes
-Click any button in the top-left toolbar to add a new node to the canvas.
+Click any button in the left sidebar to add a new node to the canvas — types are grouped by category (Generator, MIDI, Math/Utility, Shaping, Output), each with its own accent color shared across every node in that category. Click the arrow tab at the sidebar's edge to collapse/expand it.
 
 ### 2. Adjust Parameters
 Click into the numeric fields on function nodes (e.g., **Frequency**, **Amplitude**) and edit values. The preview updates instantly.

@@ -7,7 +7,7 @@ import { useMidiSynth } from './hooks/useMidiSynth'
 import { usePortPositions } from './hooks/usePortPositions'
 import NodeCard from './components/NodeCard'
 import EdgeLayer from './components/EdgeLayer'
-import Toolbar from './components/Toolbar'
+import Sidebar from './components/Sidebar'
 import MidiStatus from './components/MidiStatus'
 
 const App: React.FC = () => {
@@ -24,6 +24,7 @@ const App: React.FC = () => {
   } = useNodeGraph()
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [dragEdge, setDragEdge] = useState<{ from: string; fromOutput: string; toX: number; toY: number } | null>(null)
   const [playingAudioIds, setPlayingAudioIds] = useState<Set<string>>(new Set())
   const [playingSynthIds, setPlayingSynthIds] = useState<Set<string>>(new Set())
@@ -170,63 +171,77 @@ const App: React.FC = () => {
 
   return (
     <div
-      ref={containerRef}
       style={{
         width: '100vw',
         height: '100vh',
+        display: 'flex',
         background: '#0b1121',
-        position: 'relative',
         overflow: 'hidden',
         fontFamily: 'system-ui, -apple-system, sans-serif',
       }}
     >
-      <Toolbar onAddNode={addNode} />
-      <MidiStatus
-        status={midi.status}
-        deviceNames={midi.deviceNames}
-        lastActivity={midi.lastActivity}
-        onConnect={midi.connect}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggle={() => setSidebarCollapsed((c) => !c)}
+        onAddNode={addNode}
       />
 
       <div
+        ref={containerRef}
         style={{
-          position: 'absolute',
-          bottom: 16,
-          left: 16,
-          color: '#475569',
-          fontSize: 12,
-          zIndex: 5,
+          position: 'relative',
+          flex: 1,
+          height: '100%',
+          overflow: 'hidden',
         }}
       >
-        Drag from pink output ports to blue input ports to connect nodes. Click a connected input port to disconnect it.
-      </div>
-
-      <EdgeLayer edges={edges} positions={positions} dragEdge={dragEdge} />
-
-      {nodes.map((n) => (
-        <NodeCard
-          key={n.id}
-          node={n}
-          nodes={nodes}
-          edges={edges}
-          isSelected={selectedId === n.id}
-          isPlaying={playingAudioIds.has(n.id)}
-          isSynthPlaying={playingSynthIds.has(n.id)}
-          isLearning={midi.learningNodeId === n.id}
-          ccValues={midi.ccValues}
-          registerPort={registerPort}
-          onSelect={setSelectedId}
-          onDrag={updateNodePos}
-          onUpdateParam={updateParam}
-          onPortMouseDown={handlePortMouseDown}
-          onPortMouseUp={handlePortMouseUp}
-          onDelete={handleDeleteNode}
-          onDuplicate={duplicateNode}
-          onToggleAudio={toggleAudioOut}
-          onToggleSynth={toggleSynthOut}
-          onStartLearning={midi.startLearning}
+        <MidiStatus
+          status={midi.status}
+          deviceNames={midi.deviceNames}
+          lastActivity={midi.lastActivity}
+          onConnect={midi.connect}
         />
-      ))}
+
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 16,
+            left: 16,
+            color: '#475569',
+            fontSize: 12,
+            zIndex: 5,
+          }}
+        >
+          Drag from pink output ports to blue input ports to connect nodes. Click a connected input port to disconnect it.
+        </div>
+
+        <EdgeLayer edges={edges} positions={positions} dragEdge={dragEdge} />
+
+        {nodes.map((n) => (
+          <NodeCard
+            key={n.id}
+            node={n}
+            nodes={nodes}
+            edges={edges}
+            isSelected={selectedId === n.id}
+            isPlaying={playingAudioIds.has(n.id)}
+            isSynthPlaying={playingSynthIds.has(n.id)}
+            isLearning={midi.learningNodeId === n.id}
+            ccValues={midi.ccValues}
+            registerPort={registerPort}
+            onSelect={setSelectedId}
+            onDrag={updateNodePos}
+            onUpdateParam={updateParam}
+            onPortMouseDown={handlePortMouseDown}
+            onPortMouseUp={handlePortMouseUp}
+            onDelete={handleDeleteNode}
+            onDuplicate={duplicateNode}
+            onToggleAudio={toggleAudioOut}
+            onToggleSynth={toggleSynthOut}
+            onStartLearning={midi.startLearning}
+          />
+        ))}
+      </div>
     </div>
   )
 }
