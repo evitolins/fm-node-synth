@@ -10,3 +10,5 @@ Relevant information and inspiration for this project
 - https://www.youtube.com/watch?v=UoXMUQIqFk4
 - https://supercollider.github.io/examples
 - https://www.righto.com/2021/11/reverse-engineering-yamaha-dx7.html
+- https://theprogrammersreturn.com/audio1/audio.html
+- https://www.audionodes.com/

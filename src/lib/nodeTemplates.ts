@@ -13,10 +13,10 @@ export const CATEGORY_LABELS: Record<NodeCategory, string> = {
 }
 
 export const CATEGORY_COLORS: Record<NodeCategory, string> = {
-  generator: '#3b82f6', // blue, from Sine
+  generator: '#3bf64b', // blue, from Sine
   midi: '#facc15', // amber, from MIDI CC
   math: '#0ea5e9', // sky, already shared by most math/utility nodes
-  shaping: '#14b8a6', // teal, from Envelope
+  shaping: '#a214b8', // teal, from Envelope
   output: '#64748b', // slate/grey -- these are preview/monitor roles, not an audible sink
 }
 
