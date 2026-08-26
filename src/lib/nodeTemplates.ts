@@ -47,14 +47,6 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     category: 'generator',
     paramDefaults: { frequency: 1, amplitude: 1, duty: 0.5 },
   },
-  'ease-in-out': {
-    label: 'Ease In-Out',
-    inputs: [],
-    outputs: ['out'],
-    params: ['amplitude', 'phase'],
-    category: 'generator',
-    paramDefaults: { amplitude: 1, phase: 0 },
-  },
   sum: {
     label: 'Sum',
     inputs: ['a', 'b'],

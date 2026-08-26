@@ -1,7 +1,6 @@
 export type NodeType =
   | 'sine'
   | 'square'
-  | 'ease-in-out'
   | 'sum'
   | 'multiply'
   | 'constant'

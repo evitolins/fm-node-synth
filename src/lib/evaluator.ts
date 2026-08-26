@@ -16,8 +16,8 @@ export interface EvalContext {
 
 const EMPTY_CC_VALUES: ReadonlyMap<string, number> = new Map()
 
-// Same cubic as the 'ease-in-out' node — reused here as an alternate shape
-// for ADSR ramp segments instead of a raw linear fraction.
+// Standard smoothstep cubic, used as an alternate shape for ADSR ramp
+// segments instead of a raw linear fraction.
 function easeProgress(x: number, eased: boolean): number {
   if (!eased) return x
   return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2
@@ -101,13 +101,6 @@ export function evaluateNode(
       const amp = getInput('amplitude', node.params.amplitude ?? 1)
       const duty = getInput('duty', node.params.duty ?? 0.5)
       return ((t * freq + 0.25) % 1 < duty ? 1 : -1) * amp
-    }
-    case 'ease-in-out': {
-      const phase = getInput('phase', node.params.phase ?? 0)
-      const amp = getInput('amplitude', node.params.amplitude ?? 1)
-      const x = (t + phase) % 1
-      const y = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2
-      return (y - 0.5) * 2 * amp
     }
     case 'sum':
       return getMultiInputSlots(node.id, edges).reduce((total, slot) => total + getInput(slot), 0)
