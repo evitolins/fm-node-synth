@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as d3 from 'd3'
 import type { NodeDef, EdgeDef } from '../types'
 import { evaluateNode } from '../lib/evaluator'
-import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
+import { channelColor, getMultiInputSlots, resolveMidiCc } from '../lib/nodeInputs'
 
 interface CurvePreviewProps {
   node: NodeDef
@@ -40,13 +41,37 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
   const [yDomain, setYDomain] = useState<Domain>([-1.2, 1.2])
   const [hover, setHover] = useState<{ screenX: number; t: number; values: HoverValue[] } | null>(null)
   const [hiddenChannels, setHiddenChannels] = useState<Set<string>>(new Set())
+  const [fullscreen, setFullscreen] = useState(false)
+  const [viewportSize, setViewportSize] = useState({ width: window.innerWidth, height: window.innerHeight })
 
   const svgRef = useRef<SVGSVGElement>(null)
   const panRef = useRef<{ startX: number; startY: number; startXDomain: Domain; startYDomain: Domain } | null>(null)
   const resizeRef = useRef<{ startX: number; startY: number; startW: number; startH: number } | null>(null)
 
-  const xScale = useMemo(() => d3.scaleLinear().domain(xDomain).range([0, size.width]), [xDomain, size.width])
-  const yScale = useMemo(() => d3.scaleLinear().domain(yDomain).range([size.height, 0]), [yDomain, size.height])
+  // Fullscreen takes over the full viewport instead of the resizable `size`
+  // state -- every existing pan/zoom/hover/legend calc below is already a
+  // pure function of this one width/height pair, so swapping it is the only
+  // change needed to make the whole chart size-agnostic.
+  const chartSize = fullscreen ? viewportSize : size
+
+  useEffect(() => {
+    if (!fullscreen) return
+    const handleResize = () => setViewportSize({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [fullscreen])
+
+  useEffect(() => {
+    if (!fullscreen) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [fullscreen])
+
+  const xScale = useMemo(() => d3.scaleLinear().domain(xDomain).range([0, chartSize.width]), [xDomain, chartSize.width])
+  const yScale = useMemo(() => d3.scaleLinear().domain(yDomain).range([chartSize.height, 0]), [yDomain, chartSize.height])
 
   // One channel per connected input slot (the trailing empty auto-extend
   // slot has no edge, so it's naturally excluded); color is keyed off each
@@ -104,8 +129,8 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     const dy = e.clientY - pan.startY
     const xSpan = pan.startXDomain[1] - pan.startXDomain[0]
     const ySpan = pan.startYDomain[1] - pan.startYDomain[0]
-    const xDelta = (dx / size.width) * xSpan
-    const yDelta = (dy / size.height) * ySpan
+    const xDelta = (dx / chartSize.width) * xSpan
+    const yDelta = (dy / chartSize.height) * ySpan
     setXDomain([pan.startXDomain[0] - xDelta, pan.startXDomain[1] - xDelta])
     setYDomain([pan.startYDomain[0] + yDelta, pan.startYDomain[1] + yDelta])
   }
@@ -126,7 +151,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
   const handleHoverMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (panRef.current) return
     const rect = e.currentTarget.getBoundingClientRect()
-    const mouseX = clamp(e.clientX - rect.left, 0, size.width)
+    const mouseX = clamp(e.clientX - rect.left, 0, chartSize.width)
     const t = xScale.invert(mouseX)
     const values = channels
       .filter((ch) => !hiddenChannels.has(ch.key))
@@ -172,6 +197,11 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     })
   }
 
+  const toggleFullscreen = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setFullscreen((f) => !f)
+  }
+
   const handleFit = (e: React.MouseEvent) => {
     e.stopPropagation()
     let min = Infinity
@@ -188,18 +218,22 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
     setYDomain([min - pad, max + pad])
   }
 
-  return (
+  const midiCcNodes = useMemo(() => nodes.filter((n) => n.type === 'midi-cc'), [nodes])
+
+  const chart = (
     <div
       className="chart-interactive"
       style={{
-        position: 'relative',
-        width: size.width,
-        height: size.height,
+        position: fullscreen ? 'fixed' : 'relative',
+        inset: fullscreen ? 0 : undefined,
+        width: chartSize.width,
+        height: chartSize.height,
         background: '#0f172a',
-        borderRadius: 8,
-        border: '1px solid #334155',
+        borderRadius: fullscreen ? 0 : 8,
+        border: fullscreen ? 'none' : '1px solid #334155',
         userSelect: 'none',
-        marginTop: 4,
+        marginTop: fullscreen ? 0 : 4,
+        zIndex: fullscreen ? 50 : undefined,
       }}
     >
       {channels.length > 0 && (
@@ -256,22 +290,37 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         >
           Fit
         </button>
+        <button
+          onClick={toggleFullscreen}
+          title={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          style={{
+            background: '#1e293b',
+            border: '1px solid #334155',
+            color: '#94a3b8',
+            borderRadius: 4,
+            fontSize: 9,
+            padding: '2px 5px',
+            cursor: 'pointer',
+          }}
+        >
+          {fullscreen ? '✕ Exit' : '⛶'}
+        </button>
       </div>
 
       <svg
         ref={svgRef}
-        width={size.width}
-        height={size.height}
+        width={chartSize.width}
+        height={chartSize.height}
         style={{ display: 'block', cursor: 'grab' }}
         onMouseDown={handlePanDown}
         onMouseMove={handleHoverMove}
         onMouseLeave={() => setHover(null)}
       >
-        <line x1={0} y1={yScale(0)} x2={size.width} y2={yScale(0)} stroke="#1e293b" strokeWidth={1} />
-        <line x1={xScale(0)} y1={0} x2={xScale(0)} y2={size.height} stroke="#1e293b" strokeWidth={1} />
+        <line x1={0} y1={yScale(0)} x2={chartSize.width} y2={yScale(0)} stroke="#1e293b" strokeWidth={1} />
+        <line x1={xScale(0)} y1={0} x2={xScale(0)} y2={chartSize.height} stroke="#1e293b" strokeWidth={1} />
         <text
-          x={clamp(xScale(0) + 3, 2, size.width - 12)}
-          y={clamp(yScale(0) - 3, 10, size.height - 3)}
+          x={clamp(xScale(0) + 3, 2, chartSize.width - 12)}
+          y={clamp(yScale(0) - 3, 10, chartSize.height - 3)}
           fill="#475569"
           fontSize={9}
         >
@@ -282,7 +331,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
           .map((p) => p.d && <path key={p.key} d={p.d} fill="none" stroke={p.color} strokeWidth={2} strokeLinecap="round" />)}
         {hover && (
           <>
-            <line x1={hover.screenX} y1={0} x2={hover.screenX} y2={size.height} stroke="#475569" strokeWidth={1} strokeDasharray="3,3" />
+            <line x1={hover.screenX} y1={0} x2={hover.screenX} y2={chartSize.height} stroke="#475569" strokeWidth={1} strokeDasharray="3,3" />
             {hover.values.map((v) => (
               <circle key={v.key} cx={hover.screenX} cy={yScale(v.value)} r={3} fill={v.color} />
             ))}
@@ -294,7 +343,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         <div
           style={{
             position: 'absolute',
-            left: clamp(hover.screenX + 8, 0, size.width - 90),
+            left: clamp(hover.screenX + 8, 0, chartSize.width - 90),
             top: 4,
             fontSize: 10,
             color: '#e2e8f0',
@@ -313,21 +362,71 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
         </div>
       )}
 
-      <div
-        className="resize-handle"
-        onMouseDown={handleResizeDown}
-        style={{
-          position: 'absolute',
-          right: 0,
-          bottom: 0,
-          width: 16,
-          height: 16,
-          cursor: 'nwse-resize',
-          background: 'linear-gradient(135deg, transparent 50%, #475569 50%)',
-        }}
-      />
+      {!fullscreen && (
+        <div
+          className="resize-handle"
+          onMouseDown={handleResizeDown}
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: 16,
+            height: 16,
+            cursor: 'nwse-resize',
+            background: 'linear-gradient(135deg, transparent 50%, #475569 50%)',
+          }}
+        />
+      )}
+
+      {fullscreen && midiCcNodes.length > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 16,
+            right: 16,
+            zIndex: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            background: '#1e293bcc',
+            border: '1px solid #334155',
+            borderRadius: 8,
+            padding: 10,
+            minWidth: 180,
+          }}
+        >
+          {midiCcNodes.map((ccNode) => {
+            const { norm, value } = resolveMidiCc(ccNode, ccValues)
+            const channel = ccNode.params.channel ?? 0
+            const cc = ccNode.params.cc ?? 1
+            return (
+              <div key={ccNode.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94a3b8', marginBottom: 2 }}>
+                  <span>CH{channel} CC{cc}</span>
+                  <span style={{ color: '#facc15', fontWeight: 700 }}>{value.toFixed(3)}</span>
+                </div>
+                <div style={{ position: 'relative', height: 5, background: '#0f172a', border: '1px solid #334155', borderRadius: 3 }}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: `${norm * 100}%`,
+                      background: '#facc15',
+                      borderRadius: 3,
+                    }}
+                  />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
+
+  return fullscreen ? createPortal(chart, document.body) : chart
 }
 
 export default CurvePreview

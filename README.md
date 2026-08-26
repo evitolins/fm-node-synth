@@ -60,6 +60,7 @@ Combine and transform signals:
 - **Reset button** — Restores the default view (`x: [0, 1]`, `y: [-1.2, 1.2]`) after panning or zooming
 - **Origin marker** — Faint lines at `y=0` (amplitude) and `x=0` (time) cross at a labeled `0`, so the origin stays visible as a fixed reference point even after panning
 - **Resizable** — Drag the bottom-right corner of a chart to resize it
+- **Fullscreen mode** — Click **⛶** to expand a chart to fill the viewport (all pan/zoom/hover/legend interactions keep working at full size); click **✕ Exit** or press **Escape** to return. While fullscreen, a small panel lists every MIDI CC node in the graph with its live value and a range bar, so knob positions stay visible without opening each node's own card
 
 ### Signal-Driven Parameters
 - **Any numeric param can be wired** — Every param (Sine's `frequency`, Constant's `value`, Audio Out's `gain`, etc.) has a small port dot next to it. Wire another node's output into it instead of typing a number, and the param tracks that node's output live

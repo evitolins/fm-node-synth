@@ -1,4 +1,4 @@
-import type { EdgeDef } from '../types'
+import type { EdgeDef, NodeDef } from '../types'
 
 export const CHANNEL_COLORS = [
   '#38bdf8',
@@ -26,4 +26,18 @@ export function getMultiInputSlots(nodeId: string, edges: EdgeDef[]): string[] {
     if (match) maxIndex = Math.max(maxIndex, Number(match[1]))
   }
   return Array.from({ length: maxIndex + 2 }, (_, i) => `in${i}`)
+}
+
+// Shared by the evaluator, a MIDI CC node's own range-bar UI, and the Output
+// fullscreen CC overlay -- all three need the exact same live value from the
+// same raw ccValues map. There's no "query current value" in Web MIDI, only
+// change notifications, so an untouched-this-session knob falls back to the
+// last persisted value instead of always reading as `min`.
+export function resolveMidiCc(node: NodeDef, ccValues: ReadonlyMap<string, number>): { norm: number; value: number } {
+  const channel = node.params.channel ?? 0
+  const cc = node.params.cc ?? 1
+  const min = node.params.min ?? 0
+  const max = node.params.max ?? 1
+  const norm = ccValues.get(`${channel}:${cc}`) ?? node.params.lastValue ?? 0
+  return { norm, value: min + norm * (max - min) }
 }

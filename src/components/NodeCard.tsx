@@ -2,7 +2,7 @@ import React, { useRef } from 'react'
 import type { NodeDef, EdgeDef } from '../types'
 import CurvePreview from './CurvePreview'
 import { resolveWiredParam } from '../lib/evaluator'
-import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
+import { channelColor, getMultiInputSlots, resolveMidiCc } from '../lib/nodeInputs'
 import { NODE_TEMPLATES, getNodeColor } from '../lib/nodeTemplates'
 
 interface NodeCardProps {
@@ -192,12 +192,9 @@ const NodeCard: React.FC<NodeCardProps> = ({
       )}
 
       {node.type === 'midi-cc' && (() => {
-        const channel = node.params.channel ?? 0
-        const cc = node.params.cc ?? 1
         const min = node.params.min ?? 0
         const max = node.params.max ?? 1
-        const norm = ccValues.get(`${channel}:${cc}`) ?? node.params.lastValue ?? 0
-        const liveValue = min + norm * (max - min)
+        const { norm, value: liveValue } = resolveMidiCc(node, ccValues)
         return (
           <div style={{ marginBottom: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94a3b8', marginBottom: 2 }}>
