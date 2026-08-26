@@ -28,8 +28,13 @@ const App: React.FC = () => {
   const [dragEdge, setDragEdge] = useState<{ from: string; fromOutput: string; toX: number; toY: number } | null>(null)
   const [playingAudioIds, setPlayingAudioIds] = useState<Set<string>>(new Set())
   const [playingSynthIds, setPlayingSynthIds] = useState<Set<string>>(new Set())
+  const [canvasOffset, setCanvasOffset] = useState({ x: 0, y: 0 })
+  const [isSpacePanning, setIsSpacePanning] = useState(false)
+  const [isPanDragging, setIsPanDragging] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
-  const { positions, registerPort } = usePortPositions(containerRef, nodes, edges)
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const panRef = useRef<{ startX: number; startY: number; startOffset: { x: number; y: number } } | null>(null)
+  const { positions, registerPort } = usePortPositions(canvasRef, nodes, edges)
 
   const audioOut = useAudioOut(nodes, edges, playingAudioIds)
   useUrlSync(nodes, edges)
@@ -127,11 +132,65 @@ const App: React.FC = () => {
     [deleteNode]
   )
 
+  const handlePanMove = useCallback((e: MouseEvent) => {
+    const pan = panRef.current
+    if (!pan) return
+    setCanvasOffset({ x: pan.startOffset.x + (e.clientX - pan.startX), y: pan.startOffset.y + (e.clientY - pan.startY) })
+  }, [])
+
+  const handlePanUp = useCallback(() => {
+    panRef.current = null
+    setIsPanDragging(false)
+    window.removeEventListener('mousemove', handlePanMove)
+    window.removeEventListener('mouseup', handlePanUp)
+  }, [handlePanMove])
+
+  const handlePanDown = useCallback(
+    (e: React.MouseEvent) => {
+      panRef.current = { startX: e.clientX, startY: e.clientY, startOffset: canvasOffset }
+      setIsPanDragging(true)
+      window.addEventListener('mousemove', handlePanMove)
+      window.addEventListener('mouseup', handlePanUp)
+    },
+    [canvasOffset, handlePanMove, handlePanUp]
+  )
+
+  // DCC-style hold-to-pan: spacebar toggles a distinct "panning mode" rather
+  // than panning being inferred from click target, so it never conflicts
+  // with dragging a node or a wire.
+  useEffect(() => {
+    const isFormField = (el: Element | null) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || isFormField(document.activeElement)) return
+      e.preventDefault()
+      setIsSpacePanning(true)
+    }
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return
+      setIsSpacePanning(false)
+      // Spacebar released mid-drag -- end the pan immediately rather than
+      // leaving it active until the next mouseup, which may never come if
+      // the cursor already left the window.
+      panRef.current = null
+      setIsPanDragging(false)
+      window.removeEventListener('mousemove', handlePanMove)
+      window.removeEventListener('mouseup', handlePanUp)
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+    }
+  }, [handlePanMove, handlePanUp])
+
   const handlePortMouseDown = useCallback(
     (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => {
       if (isInput) return
       e.stopPropagation()
-      const rect = containerRef.current!.getBoundingClientRect()
+      const rect = canvasRef.current!.getBoundingClientRect()
       setDragEdge({ from: nodeId, fromOutput: port, toX: e.clientX - rect.left, toY: e.clientY - rect.top })
 
       const moveHandler = (ev: MouseEvent) => {
@@ -215,32 +274,53 @@ const App: React.FC = () => {
           Drag from pink output ports to blue input ports to connect nodes. Click a connected input port to disconnect it.
         </div>
 
-        <EdgeLayer edges={edges} positions={positions} dragEdge={dragEdge} />
+        <div
+          ref={canvasRef}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            transform: `translate(${canvasOffset.x}px, ${canvasOffset.y}px)`,
+          }}
+        >
+          <EdgeLayer edges={edges} positions={positions} dragEdge={dragEdge} />
 
-        {nodes.map((n) => (
-          <NodeCard
-            key={n.id}
-            node={n}
-            nodes={nodes}
-            edges={edges}
-            isSelected={selectedId === n.id}
-            isPlaying={playingAudioIds.has(n.id)}
-            isSynthPlaying={playingSynthIds.has(n.id)}
-            isLearning={midi.learningNodeId === n.id}
-            ccValues={midi.ccValues}
-            registerPort={registerPort}
-            onSelect={setSelectedId}
-            onDrag={updateNodePos}
-            onUpdateParam={updateParam}
-            onPortMouseDown={handlePortMouseDown}
-            onPortMouseUp={handlePortMouseUp}
-            onDelete={handleDeleteNode}
-            onDuplicate={duplicateNode}
-            onToggleAudio={toggleAudioOut}
-            onToggleSynth={toggleSynthOut}
-            onStartLearning={midi.startLearning}
+          {nodes.map((n) => (
+            <NodeCard
+              key={n.id}
+              node={n}
+              nodes={nodes}
+              edges={edges}
+              isSelected={selectedId === n.id}
+              isPlaying={playingAudioIds.has(n.id)}
+              isSynthPlaying={playingSynthIds.has(n.id)}
+              isLearning={midi.learningNodeId === n.id}
+              ccValues={midi.ccValues}
+              registerPort={registerPort}
+              onSelect={setSelectedId}
+              onDrag={updateNodePos}
+              onUpdateParam={updateParam}
+              onPortMouseDown={handlePortMouseDown}
+              onPortMouseUp={handlePortMouseUp}
+              onDelete={handleDeleteNode}
+              onDuplicate={duplicateNode}
+              onToggleAudio={toggleAudioOut}
+              onToggleSynth={toggleSynthOut}
+              onStartLearning={midi.startLearning}
+            />
+          ))}
+        </div>
+
+        {isSpacePanning && (
+          <div
+            onMouseDown={handlePanDown}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 15,
+              cursor: isPanDragging ? 'grabbing' : 'grab',
+            }}
           />
-        ))}
+        )}
       </div>
     </div>
   )

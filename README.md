@@ -86,6 +86,7 @@ Combine and transform signals:
 
 ### Interactive Graph Editing
 - **Drag to move** — Click and drag any node card to reposition it on the canvas
+- **Hold Space to pan** — Hold the spacebar (DCC-style, like Photoshop/Blender's hand tool) to enter panning mode, then click-drag anywhere on the canvas — including over existing nodes and wires — to pan the whole graph together. Release Space to return to normal editing; releasing mid-drag stops the pan immediately. Typing a space into a text field is unaffected
 - **Drag to connect** — Click and drag from a **pink output port** (right side) to a **blue input port** (left side) to create connections
 - **Replace connections** — Dragging a new wire to an already-connected input replaces the existing connection
 - **Click to disconnect** — Click an already-connected input or param port to remove that wire
