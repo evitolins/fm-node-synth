@@ -3,7 +3,7 @@ import type { NodeDef, EdgeDef } from '../types'
 import CurvePreview from './CurvePreview'
 import { resolveWiredParam } from '../lib/evaluator'
 import { channelColor, getMultiInputSlots } from '../lib/nodeInputs'
-import { NODE_TEMPLATES } from '../lib/nodeTemplates'
+import { NODE_TEMPLATES, getNodeColor } from '../lib/nodeTemplates'
 
 interface NodeCardProps {
   node: NodeDef
@@ -49,6 +49,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
   onStartLearning,
 }) => {
   const tmpl = NODE_TEMPLATES[node.type]
+  const nodeColor = getNodeColor(node.type)
   const isMultiInput = node.type === 'output' || node.type === 'sum'
   const inputKeys = isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl.inputs
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
@@ -92,7 +93,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
         top: node.y,
         width: node.type === 'output' ? 'auto' : 180,
         background: '#1e293b',
-        border: `2px solid ${isSelected ? '#38bdf8' : tmpl.color}`,
+        border: `2px solid ${isSelected ? '#38bdf8' : nodeColor}`,
         borderRadius: 10,
         padding: '10px 12px',
         boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
@@ -103,7 +104,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <span style={{ fontWeight: 700, fontSize: 13, color: tmpl.color }}>{tmpl.label}</span>
+        <span style={{ fontWeight: 700, fontSize: 13, color: nodeColor }}>{tmpl.label}</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <button
             onClick={(e) => { e.stopPropagation(); onDuplicate(node.id); }}
@@ -155,9 +156,9 @@ const NodeCard: React.FC<NodeCardProps> = ({
           }}
           style={{
             width: '100%',
-            background: (node.type === 'audio-out' ? isPlaying : isSynthPlaying) ? tmpl.color + '22' : 'transparent',
-            border: `1px solid ${tmpl.color}`,
-            color: tmpl.color,
+            background: (node.type === 'audio-out' ? isPlaying : isSynthPlaying) ? nodeColor + '22' : 'transparent',
+            border: `1px solid ${nodeColor}`,
+            color: nodeColor,
             borderRadius: 6,
             padding: '4px 0',
             fontSize: 11,
@@ -176,8 +177,8 @@ const NodeCard: React.FC<NodeCardProps> = ({
           style={{
             width: '100%',
             background: isLearning ? '#facc1522' : 'transparent',
-            border: `1px solid ${tmpl.color}`,
-            color: tmpl.color,
+            border: `1px solid ${nodeColor}`,
+            color: nodeColor,
             borderRadius: 6,
             padding: '4px 0',
             fontSize: 11,
@@ -201,7 +202,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
           <div style={{ marginBottom: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: '#94a3b8', marginBottom: 2 }}>
               <span>{min}</span>
-              <span style={{ color: tmpl.color, fontWeight: 700, fontSize: 12 }}>{liveValue.toFixed(3)}</span>
+              <span style={{ color: nodeColor, fontWeight: 700, fontSize: 12 }}>{liveValue.toFixed(3)}</span>
               <span>{max}</span>
             </div>
             <div style={{ position: 'relative', height: 6, background: '#0f172a', border: '1px solid #334155', borderRadius: 3 }}>
@@ -212,7 +213,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
                   top: 0,
                   bottom: 0,
                   width: `${norm * 100}%`,
-                  background: tmpl.color,
+                  background: nodeColor,
                   borderRadius: 3,
                   transition: 'width 0.05s linear',
                 }}

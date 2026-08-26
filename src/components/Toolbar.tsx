@@ -1,6 +1,6 @@
 import React from 'react'
 import type { NodeType } from '../types'
-import { NODE_TEMPLATES } from '../lib/nodeTemplates'
+import { NODE_TEMPLATES, getNodeColor } from '../lib/nodeTemplates'
 
 interface ToolbarProps {
   onAddNode: (type: NodeType) => void
@@ -29,9 +29,9 @@ const Toolbar: React.FC<ToolbarProps> = ({ onAddNode }) => {
           key={t}
           onClick={() => onAddNode(t)}
           style={{
-            background: NODE_TEMPLATES[t].color + '22',
-            border: `1px solid ${NODE_TEMPLATES[t].color}`,
-            color: NODE_TEMPLATES[t].color,
+            background: getNodeColor(t) + '22',
+            border: `1px solid ${getNodeColor(t)}`,
+            color: getNodeColor(t),
             borderRadius: 6,
             padding: '5px 10px',
             fontSize: 12,

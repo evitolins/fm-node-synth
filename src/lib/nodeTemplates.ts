@@ -1,11 +1,31 @@
 import type { NodeType } from '../types'
 
+export type NodeCategory = 'generator' | 'midi' | 'math' | 'shaping' | 'output'
+
+export const CATEGORY_ORDER: NodeCategory[] = ['generator', 'midi', 'math', 'shaping', 'output']
+
+export const CATEGORY_LABELS: Record<NodeCategory, string> = {
+  generator: 'Generator',
+  midi: 'MIDI',
+  math: 'Math / Utility',
+  shaping: 'Shaping',
+  output: 'Output',
+}
+
+export const CATEGORY_COLORS: Record<NodeCategory, string> = {
+  generator: '#3b82f6', // blue, from Sine
+  midi: '#facc15', // amber, from MIDI CC
+  math: '#0ea5e9', // sky, already shared by most math/utility nodes
+  shaping: '#14b8a6', // teal, from Envelope
+  output: '#64748b', // slate/grey -- these are preview/monitor roles, not an audible sink
+}
+
 export interface NodeTemplate {
   label: string
+  category: NodeCategory
   inputs: string[]
   outputs: string[]
   params: string[]
-  color: string
   paramDefaults: Record<string, number>
   paramStep?: Partial<Record<string, number>>
 }
@@ -16,7 +36,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['frequency', 'amplitude', 'phase'],
-    color: '#3b82f6',
+    category: 'generator',
     paramDefaults: { frequency: 1, amplitude: 1, phase: 0 },
   },
   square: {
@@ -24,7 +44,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['frequency', 'amplitude', 'duty'],
-    color: '#ef4444',
+    category: 'generator',
     paramDefaults: { frequency: 1, amplitude: 1, duty: 0.5 },
   },
   'ease-in-out': {
@@ -32,7 +52,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['amplitude', 'phase'],
-    color: '#10b981',
+    category: 'generator',
     paramDefaults: { amplitude: 1, phase: 0 },
   },
   sum: {
@@ -40,7 +60,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['a', 'b'],
     outputs: ['out'],
     params: [],
-    color: '#8b5cf6',
+    category: 'math',
     paramDefaults: {},
   },
   multiply: {
@@ -48,7 +68,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['a', 'b'],
-    color: '#f59e0b',
+    category: 'math',
     paramDefaults: { a: 0, b: 0 },
   },
   constant: {
@@ -56,7 +76,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['value'],
-    color: '#64748b',
+    category: 'generator',
     paramDefaults: { value: 0.5 },
   },
   output: {
@@ -64,7 +84,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in0'],
     outputs: [],
     params: [],
-    color: '#ec4899',
+    category: 'output',
     paramDefaults: {},
   },
   'audio-out': {
@@ -72,7 +92,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: [],
     params: ['gain'],
-    color: '#06b6d4',
+    category: 'output',
     paramDefaults: { gain: 0.3 },
   },
   'midi-note': {
@@ -84,7 +104,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     // resolved on the main thread) — keeps a patch's shape visible with no
     // MIDI hardware attached.
     params: ['previewFrequency', 'previewVelocity', 'previewGate'],
-    color: '#fb923c',
+    category: 'midi',
     paramDefaults: { previewFrequency: 440, previewVelocity: 1, previewGate: 1 },
   },
   'midi-cc': {
@@ -92,7 +112,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: [],
     outputs: ['out'],
     params: ['channel', 'cc', 'min', 'max'],
-    color: '#facc15',
+    category: 'midi',
     paramDefaults: { channel: 0, cc: 1, min: 0, max: 1 },
     paramStep: { channel: 1, cc: 1 },
   },
@@ -101,7 +121,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: ['attack', 'decay', 'sustain', 'release', 'easing'],
-    color: '#14b8a6',
+    category: 'shaping',
     paramDefaults: { attack: 0.01, decay: 0.1, sustain: 0.7, release: 0.2, easing: 0 },
     paramStep: { easing: 1 },
   },
@@ -113,7 +133,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     // audio engine directly, like audio-out's 'gain' — not part of the
     // generic evaluator switch.
     params: ['channel', 'gain'],
-    color: '#a3e635',
+    category: 'output',
     paramDefaults: { channel: 0, gain: 0.3 },
     paramStep: { channel: 1 },
   },
@@ -122,7 +142,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: ['min', 'max'],
-    color: '#0ea5e9',
+    category: 'math',
     paramDefaults: { min: -1, max: 1 },
   },
   remap: {
@@ -130,7 +150,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: ['inMin', 'inMax', 'outMin', 'outMax'],
-    color: '#0ea5e9',
+    category: 'math',
     paramDefaults: { inMin: -1, inMax: 1, outMin: 0, outMax: 1 },
   },
   round: {
@@ -138,7 +158,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: [],
-    color: '#0ea5e9',
+    category: 'math',
     paramDefaults: {},
   },
   floor: {
@@ -146,7 +166,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: [],
-    color: '#0ea5e9',
+    category: 'math',
     paramDefaults: {},
   },
   ceil: {
@@ -154,7 +174,11 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     inputs: ['in'],
     outputs: ['out'],
     params: [],
-    color: '#0ea5e9',
+    category: 'math',
     paramDefaults: {},
   },
+}
+
+export function getNodeColor(type: NodeType): string {
+  return CATEGORY_COLORS[NODE_TEMPLATES[type].category]
 }
