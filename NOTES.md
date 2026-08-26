@@ -28,12 +28,12 @@
   - [x] add a y-axis 0 value marker
   - [x] add "center" or "reset" button
   - [x] toggle on/off view of each input
+  - [x] add fullscreen mode with a MIDI CC value overlay
 
 - [x] Issue: Wire does not visually align to a "MIDI CC" node's outputs pink dot
 - [ ] Feature: Allow hover behavior on node connection curve
   - [ ] Hovering over an input or output should highlight the connected wires
-  - [ ] 
-  - [ ] select wires
+  - [ ] click select wires
   - [ ] allow deleting wires based on selection
 - [ ] Feature: Consider possibility for intentional feedback behavior
   - [ ] Allow input -> output wiring
@@ -41,6 +41,8 @@
 - [x] Feature: Add Duplicate node
 - [ ] Refine: Color code node colors, clarifying between inputs and outputs
 - [ ] Refine: Color code node inputs/outputs, clarifying between audio vs note
+- [x] Refine: Color code nodes by category (generator/MIDI/math/shaping/output) instead of one arbitrary color per type
+- [x] Feature: Collapsible sidebar listing all node types, grouped by category (replaces floating toolbar)
 
 - [ ] Feature: MIDI CC "sets" - because my MIDI controller only has 8 knobs, I want to be able to switch what nodes I'm manipulating, without the need to rewire.
   - [ ] possibly a MIDI CC group node
@@ -51,7 +53,7 @@
 
 - [ ] Node Viewport
   - [ ] Add "grouping" option
-  - [ ] Add pan feature
+  - [x] Add pan feature
   - [ ] Add zoom feature
   - [ ] Add layout cleanup function
 
