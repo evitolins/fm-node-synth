@@ -80,7 +80,7 @@ export const NODE_TEMPLATES: Record<NodeType, NodeTemplate> = {
     paramDefaults: { value: 0.5 },
   },
   output: {
-    label: 'Output',
+    label: 'Waveform',
     inputs: ['in0'],
     outputs: [],
     params: [],
