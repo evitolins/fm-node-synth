@@ -22,16 +22,16 @@ A lightweight, interactive node-based function curve editor built with **React 1
 ## Documentation
 
 **User documentation**
-- [GETTING STARTED](GETTING_STARTED.md) — install, run, and a step-by-step usage guide
-- [NODE TYPES](NODE_TYPES.md) — the full node catalog and feature reference
-- [EXAMPLES](EXAMPLES.md) — pre-built shareable graph links
+- [GETTING STARTED](docs/GETTING_STARTED.md) — install, run, and a step-by-step usage guide
+- [NODE TYPES](docs/NODE_TYPES.md) — the full node catalog and feature reference
+- [EXAMPLES](docs/EXAMPLES.md) — pre-built shareable graph links
 
 **Technical / design documentation**
-- [DEVELOPMENT](DEVELOPMENT.md) — project structure, key design decisions, build & deploy
-- [TDD](TDD.md) — deep architecture reference: data model, evaluation engine, audio/MIDI subsystems
-- [AGENT](AGENT.md) — conventions for adding new node types
-- [NOTES](NOTES.md) — roadmap and known issues
-- [REFERENCE](REFERENCE.md) — background reading and inspiration
+- [DEVELOPMENT](docs/DEVELOPMENT.md) — project structure, key design decisions, build & deploy
+- [TDD](docs/TDD.md) — deep architecture reference: data model, evaluation engine, audio/MIDI subsystems
+- [AGENT](docs/AGENT.md) — conventions for adding new node types
+- [NOTES](docs/NOTES.md) — roadmap and known issues
+- [REFERENCE](docs/REFERENCE.md) — background reading and inspiration
 
 ## Quick Start
 
@@ -42,7 +42,7 @@ npm install
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`. See [GETTING_STARTED.md](GETTING_STARTED.md) for the full setup, build, and usage guide.
+The app will be available at `http://localhost:5173`. See [GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup, build, and usage guide.
 
 ## Tech Stack
 
