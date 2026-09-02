@@ -1,7 +1,9 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
+import type { NodeChange, EdgeChange, Connection, Edge } from '@xyflow/react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 import { decodeGraphFromUrl } from '../lib/urlState'
 import { NODE_TEMPLATES } from '../lib/nodeTemplates'
+import { toFlowNode, toFlowEdge, connectionToEdgeDef, edgeId } from '../lib/reactFlowAdapter'
 
 const DEMO_NODES: NodeDef[] = [
   { id: 'n1', type: 'sine', x: 267, y: 111, params: { frequency: 100, amplitude: 1, phase: 0 } },
@@ -25,7 +27,24 @@ export function useNodeGraph() {
   const [nodes, setNodes] = useState<NodeDef[]>(() => decodeGraphFromUrl()?.nodes ?? DEMO_NODES)
   const [edges, setEdges] = useState<EdgeDef[]>(() => decodeGraphFromUrl()?.edges ?? DEMO_EDGES)
 
-  const addNode = useCallback((type: NodeType) => {
+  // Selection is ephemeral UI state, not part of the persisted graph — React
+  // Flow only ever reports it via 'select' NodeChange/EdgeChange events (it
+  // never mutates the DOM/its internal store directly in controlled mode),
+  // so without tracking and feeding it back through here, a click would
+  // never visibly select anything and Delete would have nothing to act on.
+  const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set())
+  const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(new Set())
+
+  const flowNodes = useMemo(
+    () => nodes.map((n) => toFlowNode(n, selectedNodeIds.has(n.id))),
+    [nodes, selectedNodeIds]
+  )
+  const flowEdges = useMemo(
+    () => edges.map((e) => toFlowEdge(e, selectedEdgeIds.has(edgeId(e.from, e.fromOutput ?? 'out', e.to, e.toInput)))),
+    [edges, selectedEdgeIds]
+  )
+
+  const addNode = useCallback((type: NodeType, position?: { x: number; y: number }) => {
     const id = `n${Date.now()}`
     const defaults = NODE_TEMPLATES[type].paramDefaults
     setNodes((prev) => [
@@ -33,8 +52,8 @@ export function useNodeGraph() {
       {
         id,
         type,
-        x: 100 + Math.random() * 200,
-        y: 100 + Math.random() * 200,
+        x: position?.x ?? 100 + Math.random() * 200,
+        y: position?.y ?? 100 + Math.random() * 200,
         params: { ...defaults },
       },
     ])
@@ -73,19 +92,78 @@ export function useNodeGraph() {
     })
   }, [])
 
-  const removeEdge = useCallback((to: string, toInput: string) => {
-    setEdges((prev) => prev.filter((e) => !(e.to === to && e.toInput === toInput)))
+  const removeEdgeById = useCallback((id: string) => {
+    setEdges((prev) => prev.filter((e) => edgeId(e.from, e.fromOutput ?? 'out', e.to, e.toInput) !== id))
+  }, [])
+
+  const onNodesChange = useCallback(
+    (changes: NodeChange[]) => {
+      for (const change of changes) {
+        if (change.type === 'position' && change.position) {
+          updateNodePos(change.id, change.position.x, change.position.y)
+        } else if (change.type === 'remove') {
+          deleteNode(change.id)
+        } else if (change.type === 'select') {
+          setSelectedNodeIds((prev) => {
+            if (change.selected === prev.has(change.id)) return prev
+            const next = new Set(prev)
+            if (change.selected) next.add(change.id)
+            else next.delete(change.id)
+            return next
+          })
+        }
+      }
+    },
+    [updateNodePos, deleteNode]
+  )
+
+  const onEdgesChange = useCallback(
+    (changes: EdgeChange[]) => {
+      for (const change of changes) {
+        if (change.type === 'remove') {
+          removeEdgeById(change.id)
+        } else if (change.type === 'select') {
+          setSelectedEdgeIds((prev) => {
+            if (change.selected === prev.has(change.id)) return prev
+            const next = new Set(prev)
+            if (change.selected) next.add(change.id)
+            else next.delete(change.id)
+            return next
+          })
+        }
+      }
+    },
+    [removeEdgeById]
+  )
+
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      const e = connectionToEdgeDef(connection)
+      addEdge(e.from, e.fromOutput ?? 'out', e.to, e.toInput)
+    },
+    [addEdge]
+  )
+
+  // The one guard the old drag-to-connect flow had (App.tsx's handlePortMouseUp
+  // ignored a drag back onto its own source node) — reject self-loops.
+  const isValidConnection = useCallback((connection: Connection | Edge) => {
+    return connection.source !== connection.target
   }, [])
 
   return {
     nodes,
     edges,
+    flowNodes,
+    flowEdges,
     addNode,
-    updateNodePos,
     updateParam,
     deleteNode,
     duplicateNode,
     addEdge,
-    removeEdge,
+    removeEdgeById,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    isValidConnection,
   }
 }

@@ -1,0 +1,15 @@
+/* Overrides for React Flow's default (light) theme to match this app's
+   all-dark, all-inline-style palette. Node/handle visuals are set inline per
+   node instead (see PatchNode.tsx), so only pane-level chrome — background,
+   edge strokes, the in-progress connection line, and the selection marquee —
+   needs overriding here. */
+.react-flow {
+  --xy-background-color: #0b1121;
+  --xy-edge-stroke: #475569;
+  --xy-edge-stroke-width: 2;
+  --xy-edge-stroke-selected: #38bdf8;
+  --xy-connectionline-stroke: #38bdf8;
+  --xy-connectionline-stroke-width: 2;
+  --xy-selection-background-color: rgba(56, 189, 248, 0.08);
+  --xy-selection-border: 1px dotted #38bdf8;
+}
