@@ -16,7 +16,7 @@ A lightweight, interactive node-based function curve editor built with **React 1
 - **Visual graph editing** — wire generator, math, utility, and MIDI nodes together on a pannable canvas
 - **Live curve preview** — every Output node renders its own pannable/zoomable SVG chart, sampled from the graph in real time
 - **Real-time audio** — Audio Out and Synth Out play the graph through the Web Audio API via a sample-accurate AudioWorklet, no precomputed buffers
-- **MIDI in** — trigger polyphonic voices from a connected controller, or wire a CC knob into any parameter for live modulation
+- **MIDI in**[^1] — trigger polyphonic voices from a connected controller, or wire a CC knob into any parameter for live modulation
 - **The URL is the save file** — no server, no account; copy the link to share a graph exactly as built
 
 ## Documentation
@@ -44,18 +44,8 @@ npm run dev
 
 The app will be available at `http://localhost:5173`. See [GETTING_STARTED.md](docs/GETTING_STARTED.md) for the full setup, build, and usage guide.
 
-## Tech Stack
-
-| Layer         | Technology                                                                  |
-| ------------- | --------------------------------------------------------------------------- |
-| Framework     | React 18 (StrictMode)                                                       |
-| Language      | TypeScript 5.5                                                              |
-| Build Tool    | Vite 5                                                                      |
-| Visualization | D3.js 7 (line generator, linear scales)                                     |
-| Audio         | Web Audio API + AudioWorklet (native, no dependency)                        |
-| MIDI          | Web MIDI API (native, no dependency — Chrome/Edge only, not Safari/Firefox) |
-| Styling       | Inline CSS (no CSS-in-JS library)                                           |
-
 ## License
 
 MIT
+
+[^1]: Uses the Web MIDI API, which is native and dependency-free but only supported in Chromium-based browsers (Chrome, Edge) — not Safari or Firefox. Every other feature works in any modern browser.
