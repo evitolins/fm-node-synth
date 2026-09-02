@@ -24,7 +24,7 @@ For the fully annotated, file-by-file map (what each hook/lib/component does and
 - **Real-time audio via AudioWorklet** — Sample-by-sample graph evaluation on the audio thread, not a precomputed buffer. See [TDD.md §5](TDD.md#5-real-time-audio-engine-srcworkletcurve-audio-workletts).
 - **SVG overlay + no drag library** — Edges render on a separate SVG layer behind the node cards, and dragging uses custom mouse handlers rather than a dependency. See [TDD.md §4](TDD.md#4-rendering-layer).
 
-For the rule on when a new capability should be its own node type vs. a mode param on an existing one, see [AGENT.md](AGENT.md). For the open roadmap and known issues, see [NOTES.md](NOTES.md).
+For the rule on when a new capability should be its own node type vs. a mode param on an existing one, see [AGENTS.md](../AGENTS.md). For the open roadmap and known issues, see [NOTES.md](NOTES.md).
 
 ## Tech Stack
 

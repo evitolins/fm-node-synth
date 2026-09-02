@@ -29,7 +29,7 @@ A lightweight, interactive node-based function curve editor built with **React 1
 **Technical / design documentation**
 - [DEVELOPMENT](docs/DEVELOPMENT.md) — project structure, key design decisions, build & deploy
 - [TDD](docs/TDD.md) — deep architecture reference: data model, evaluation engine, audio/MIDI subsystems
-- [AGENT](docs/AGENT.md) — conventions for adding new node types
+- [AGENTS](AGENTS.md) — conventions for adding new node types
 - [NOTES](docs/NOTES.md) — roadmap and known issues
 - [REFERENCE](docs/REFERENCE.md) — background reading and inspiration
 

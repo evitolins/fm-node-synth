@@ -90,4 +90,4 @@ Combine and transform signals:
 
 ---
 
-For guidance on when a new capability should be its own node type vs. a mode param on an existing one, see [AGENT.md](AGENT.md).
+For guidance on when a new capability should be its own node type vs. a mode param on an existing one, see [AGENTS.md](../AGENTS.md).
