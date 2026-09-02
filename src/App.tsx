@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, type Connection, type Edge, type NodeTypes } from '@xyflow/react'
 import { useNodeGraph } from './hooks/useNodeGraph'
 import { useAudioOut } from './hooks/useAudioOut'
@@ -160,20 +160,40 @@ const App: React.FC = () => {
     [removeEdgeById]
   )
 
-  const graphContextValue = {
-    nodes,
-    edges,
-    ccValues: midi.ccValues,
-    playingAudioIds,
-    playingSynthIds,
-    learningNodeId: midi.learningNodeId,
-    onUpdateParam: updateParam,
-    onDelete: handleDeleteNode,
-    onDuplicate: duplicateNode,
-    onToggleAudio: toggleAudioOut,
-    onToggleSynth: toggleSynthOut,
-    onStartLearning: midi.startLearning,
-  }
+  // Memoized so an unrelated App re-render (e.g. a MIDI status tick) doesn't
+  // force every PatchNode to re-render via context -- though note this can't
+  // help during an active drag, since `nodes` itself legitimately changes on
+  // every drag frame (that's the position update) and is already a dependency.
+  const graphContextValue = useMemo(
+    () => ({
+      nodes,
+      edges,
+      ccValues: midi.ccValues,
+      playingAudioIds,
+      playingSynthIds,
+      learningNodeId: midi.learningNodeId,
+      onUpdateParam: updateParam,
+      onDelete: handleDeleteNode,
+      onDuplicate: duplicateNode,
+      onToggleAudio: toggleAudioOut,
+      onToggleSynth: toggleSynthOut,
+      onStartLearning: midi.startLearning,
+    }),
+    [
+      nodes,
+      edges,
+      midi.ccValues,
+      playingAudioIds,
+      playingSynthIds,
+      midi.learningNodeId,
+      updateParam,
+      handleDeleteNode,
+      duplicateNode,
+      toggleAudioOut,
+      toggleSynthOut,
+      midi.startLearning,
+    ]
+  )
 
   return (
     <div
