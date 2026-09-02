@@ -1,9 +1,9 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import type { NodeChange, EdgeChange, Connection, Edge } from '@xyflow/react'
 import type { NodeDef, EdgeDef, NodeType } from '../types'
 import { decodeGraphFromUrl } from '../lib/urlState'
 import { NODE_TEMPLATES } from '../lib/nodeTemplates'
-import { toFlowNode, toFlowEdge, connectionToEdgeDef, edgeId } from '../lib/reactFlowAdapter'
+import { toFlowNode, toFlowEdge, connectionToEdgeDef, edgeId, type PatchFlowNode } from '../lib/reactFlowAdapter'
 
 const DEMO_NODES: NodeDef[] = [
   { id: 'n1', type: 'sine', x: 267, y: 111, params: { frequency: 100, amplitude: 1, phase: 0 } },
@@ -14,8 +14,6 @@ const DEMO_NODES: NodeDef[] = [
   { id: 'n1787693014753', type: 'sine', x: 39.69639844855118, y: 280.94571257417374, params: { frequency: 1, amplitude: 1, phase: 0 } },
 ]
 const DEMO_EDGES: EdgeDef[] = [
-  { from: 'n1', to: 'n3', toInput: 'a' },
-  { from: 'n2', to: 'n3', toInput: 'b' },
   { from: 'n3', to: 'n4', toInput: 'in0' },
   { from: 'n1', fromOutput: 'out', to: 'n3', toInput: 'in0' },
   { from: 'n2', fromOutput: 'out', to: 'n3', toInput: 'in1' },
@@ -35,14 +33,49 @@ export function useNodeGraph() {
   const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set())
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(new Set())
 
-  const flowNodes = useMemo(
-    () => nodes.map((n) => toFlowNode(n, selectedNodeIds.has(n.id))),
-    [nodes, selectedNodeIds]
-  )
-  const flowEdges = useMemo(
-    () => edges.map((e) => toFlowEdge(e, selectedEdgeIds.has(edgeId(e.from, e.fromOutput ?? 'out', e.to, e.toInput)))),
-    [edges, selectedEdgeIds]
-  )
+  // `nodes.map`/`edges.map` always allocate a fresh object per element, even
+  // for entries whose underlying NodeDef/EdgeDef reference didn't change
+  // (e.g. every OTHER node while one is being dragged, since updateNodePos's
+  // own .map() only replaces the dragged node's reference). Handing React
+  // Flow 15 new node objects on every drag frame instead of 1 forces it to
+  // fully reprocess every node's internal bookkeeping each frame, not just
+  // the one moving -- under that load its own internal drag-tracking can
+  // fall behind and lose track of the dragged node mid-gesture, which
+  // surfaces as React Flow error #005 ("trying to drag a node that is not
+  // initialized") and corrupts its store until reload. These caches reuse
+  // the previous flow object whenever the (NodeDef reference, selected)
+  // pair — or (EdgeDef reference, selected) pair — is unchanged, so an
+  // unrelated node/edge keeps the exact same object identity across a drag.
+  const nodeFlowCache = useRef(new Map<string, { node: NodeDef; selected: boolean; flow: PatchFlowNode }>())
+  const flowNodes = useMemo(() => {
+    const cache = nodeFlowCache.current
+    const next = new Map<string, { node: NodeDef; selected: boolean; flow: PatchFlowNode }>()
+    const result = nodes.map((n) => {
+      const selected = selectedNodeIds.has(n.id)
+      const cached = cache.get(n.id)
+      const flow = cached && cached.node === n && cached.selected === selected ? cached.flow : toFlowNode(n, selected)
+      next.set(n.id, { node: n, selected, flow })
+      return flow
+    })
+    nodeFlowCache.current = next
+    return result
+  }, [nodes, selectedNodeIds])
+
+  const edgeFlowCache = useRef(new Map<string, { edge: EdgeDef; selected: boolean; flow: Edge }>())
+  const flowEdges = useMemo(() => {
+    const cache = edgeFlowCache.current
+    const next = new Map<string, { edge: EdgeDef; selected: boolean; flow: Edge }>()
+    const result = edges.map((e) => {
+      const id = edgeId(e.from, e.fromOutput ?? 'out', e.to, e.toInput)
+      const selected = selectedEdgeIds.has(id)
+      const cached = cache.get(id)
+      const flow = cached && cached.edge === e && cached.selected === selected ? cached.flow : toFlowEdge(e, selected)
+      next.set(id, { edge: e, selected, flow })
+      return flow
+    })
+    edgeFlowCache.current = next
+    return result
+  }, [edges, selectedEdgeIds])
 
   const addNode = useCallback((type: NodeType, position?: { x: number; y: number }) => {
     const id = `n${Date.now()}`
