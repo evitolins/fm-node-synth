@@ -1,119 +1,102 @@
-import React, { useRef } from 'react'
-import type { NodeDef, EdgeDef } from '../types'
+import React, { useEffect } from 'react'
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react'
+import type { PatchFlowNode } from '../lib/reactFlowAdapter'
+import { useGraphContext } from '../lib/graphContext'
 import CurvePreview from './CurvePreview'
 import { resolveWiredParam } from '../lib/evaluator'
 import { channelColor, getMultiInputSlots, resolveMidiCc } from '../lib/nodeInputs'
 import { NODE_TEMPLATES, getNodeColor } from '../lib/nodeTemplates'
 
-interface NodeCardProps {
-  node: NodeDef
-  nodes: NodeDef[]
-  edges: EdgeDef[]
-  isSelected: boolean
-  isPlaying: boolean
-  isSynthPlaying: boolean
-  isLearning: boolean
-  ccValues: ReadonlyMap<string, number>
-  registerPort: (key: string, el: HTMLElement | null) => void
-  onSelect: (id: string) => void
-  onDrag: (id: string, x: number, y: number) => void
-  onUpdateParam: (id: string, key: string, val: number) => void
-  onPortMouseDown: (nodeId: string, port: string, isInput: boolean, e: React.MouseEvent) => void
-  onPortMouseUp: (nodeId: string, port: string, isInput: boolean) => void
-  onDelete: (id: string) => void
-  onDuplicate: (id: string) => void
-  onToggleAudio: (id: string) => void
-  onToggleSynth: (id: string) => void
-  onStartLearning: (id: string) => void
+// React Flow's own drag-start filter only checks for a `nodrag` class on the
+// event target (or an ancestor) — it does not exclude <input>/<button>
+// elements the way the old hand-rolled NodeCard's mousedown check did, and a
+// React onClick's stopPropagation() fires too late to stop React Flow's
+// natively-attached drag listener (which sees the event during the real DOM
+// bubble phase, before React's delegated synthetic dispatch runs). Every
+// interactive control below needs the class explicitly.
+const NODRAG = 'nodrag'
+
+// Handle positioning overrides needed on every port: React Flow's default
+// Handle style pins it absolutely to the node edge, which would collapse
+// this app's "inline port dot next to its label" layout.
+const handleBaseStyle: React.CSSProperties = {
+  position: 'static',
+  transform: 'none',
+  width: 10,
+  height: 10,
+  borderRadius: '50%',
+  cursor: 'crosshair',
 }
 
-const NodeCard: React.FC<NodeCardProps> = ({
-  node,
-  nodes,
-  edges,
-  isSelected,
-  isPlaying,
-  isSynthPlaying,
-  isLearning,
-  ccValues,
-  registerPort,
-  onSelect,
-  onDrag,
-  onUpdateParam,
-  onPortMouseDown,
-  onPortMouseUp,
-  onDelete,
-  onDuplicate,
-  onToggleAudio,
-  onToggleSynth,
-  onStartLearning,
-}) => {
-  const tmpl = NODE_TEMPLATES[node.type]
-  const nodeColor = getNodeColor(node.type)
-  const isMultiInput = node.type === 'output' || node.type === 'sum'
-  const inputKeys = isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl.inputs
-  const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
+const PatchNode: React.FC<NodeProps<PatchFlowNode>> = ({ id, selected }) => {
+  const {
+    nodes,
+    edges,
+    ccValues,
+    playingAudioIds,
+    playingSynthIds,
+    learningNodeId,
+    onUpdateParam,
+    onDelete,
+    onDuplicate,
+    onToggleAudio,
+    onToggleSynth,
+    onStartLearning,
+  } = useGraphContext()
+
+  // React Flow's internal node store syncs from the `nodes` prop via its own
+  // effect, one render behind our context's `nodes` state. Deleting a node
+  // updates context synchronously, so there's a transient render where this
+  // component is still mounted for an id that's already gone from `nodes`.
+  // Hooks below must still run unconditionally on that render (Rules of
+  // Hooks), so `node` lookup failure is only handled via the JSX return, not
+  // an early return.
+  const node = nodes.find((n) => n.id === id)
+  const tmpl = node ? NODE_TEMPLATES[node.type] : undefined
+  const nodeColor = node ? getNodeColor(node.type) : ''
+  const isMultiInput = node?.type === 'output' || node?.type === 'sum'
+  const inputKeys = node ? (isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl!.inputs) : []
+  const isPlaying = node ? playingAudioIds.has(node.id) : false
+  const isSynthPlaying = node ? playingSynthIds.has(node.id) : false
+  const isLearning = node ? learningNodeId === node.id : false
+
+  const updateNodeInternals = useUpdateNodeInternals()
+  useEffect(() => {
+    updateNodeInternals(id)
+  }, [id, inputKeys.length, updateNodeInternals])
+
+  if (!node || !tmpl) return null
 
   const portDotStyle = (color: string, connected: boolean): React.CSSProperties => ({
-    width: 10,
-    height: 10,
-    borderRadius: '50%',
+    ...handleBaseStyle,
     background: connected ? color : 'transparent',
     border: `2px solid ${color}`,
-    cursor: 'crosshair',
   })
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('input, button, .port, .chart-interactive')) return
-    onSelect(node.id)
-    dragRef.current = { startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y }
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
-  }
-
-  const handleMouseMove = (e: MouseEvent) => {
-    if (!dragRef.current) return
-    const dx = e.clientX - dragRef.current.startX
-    const dy = e.clientY - dragRef.current.startY
-    onDrag(node.id, dragRef.current.origX + dx, dragRef.current.origY + dy)
-  }
-
-  const handleMouseUp = () => {
-    dragRef.current = null
-    window.removeEventListener('mousemove', handleMouseMove)
-    window.removeEventListener('mouseup', handleMouseUp)
-  }
 
   return (
     <div
-      onMouseDown={handleMouseDown}
       style={{
-        position: 'absolute',
-        left: node.x,
-        top: node.y,
         width: node.type === 'output' ? 'auto' : 180,
         background: '#1e293b',
-        border: `2px solid ${isSelected ? '#38bdf8' : nodeColor}`,
+        border: `2px solid ${selected ? '#38bdf8' : nodeColor}`,
         borderRadius: 10,
         padding: '10px 12px',
         boxShadow: '0 10px 25px rgba(0,0,0,0.4)',
-        cursor: 'grab',
         userSelect: 'none',
-        zIndex: isSelected ? 10 : 1,
         transition: 'border-color 0.15s',
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
         <span style={{ fontWeight: 700, fontSize: 13, color: nodeColor }}>{tmpl.label}</span>
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div className={NODRAG} style={{ display: 'flex', gap: 4 }}>
           <button
-            onClick={(e) => { e.stopPropagation(); onDuplicate(node.id); }}
+            onClick={() => onDuplicate(node.id)}
             style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
           >
             ⧉
           </button>
           <button
-            onClick={(e) => { e.stopPropagation(); onDelete(node.id); }}
+            onClick={() => onDelete(node.id)}
             style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 12 }}
           >
             ✕
@@ -128,12 +111,7 @@ const NodeCard: React.FC<NodeCardProps> = ({
             const color = node.type === 'output' ? channelColor(i) : '#38bdf8'
             return (
               <div key={inp} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <div
-                  className="port"
-                  ref={(el) => registerPort(`${node.id}:in:${inp}`, el)}
-                  onMouseUp={() => onPortMouseUp(node.id, inp, true)}
-                  style={portDotStyle(color, connected)}
-                />
+                <Handle type="target" position={Position.Left} id={inp} style={portDotStyle(color, connected)} />
                 <span
                   style={{ fontSize: 11, color: '#cbd5e1', textTransform: isMultiInput ? 'none' : 'capitalize' }}
                 >
@@ -149,8 +127,8 @@ const NodeCard: React.FC<NodeCardProps> = ({
 
       {(node.type === 'audio-out' || node.type === 'synth-out') && (
         <button
-          onClick={(e) => {
-            e.stopPropagation()
+          className={NODRAG}
+          onClick={() => {
             if (node.type === 'audio-out') onToggleAudio(node.id)
             else onToggleSynth(node.id)
           }}
@@ -173,7 +151,8 @@ const NodeCard: React.FC<NodeCardProps> = ({
 
       {node.type === 'midi-cc' && (
         <button
-          onClick={(e) => { e.stopPropagation(); onStartLearning(node.id); }}
+          className={NODRAG}
+          onClick={() => onStartLearning(node.id)}
           style={{
             width: '100%',
             background: isLearning ? '#facc1522' : 'transparent',
@@ -228,16 +207,12 @@ const NodeCard: React.FC<NodeCardProps> = ({
         return (
           <div key={p} style={{ marginBottom: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-              <div
-                className="port"
-                ref={(el) => registerPort(`${node.id}:in:${p}`, el)}
-                onMouseUp={() => onPortMouseUp(node.id, p, true)}
-                style={portDotStyle('#38bdf8', wired)}
-              />
+              <Handle type="target" position={Position.Left} id={p} style={portDotStyle('#38bdf8', wired)} />
               <label style={{ fontSize: 10, color: '#94a3b8', textTransform: 'capitalize' }}>{p}</label>
             </div>
             <input
               type="number"
+              className={NODRAG}
               step={step}
               // readOnly, not disabled — disabled inputs get a browser-controlled
               // text color (via -webkit-text-fill-color) that ignores the custom
@@ -274,18 +249,11 @@ const NodeCard: React.FC<NodeCardProps> = ({
               {tmpl.outputs.length > 1 && (
                 <span style={{ fontSize: 11, color: '#cbd5e1', textTransform: 'capitalize' }}>{out}</span>
               )}
-              <div
-                className="port"
-                ref={(el) => registerPort(`${node.id}:out:${out}`, el)}
-                onMouseDown={(e) => onPortMouseDown(node.id, out, false, e)}
-                style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: '50%',
-                  background: '#f472b6',
-                  border: '2px solid #1e293b',
-                  cursor: 'crosshair',
-                }}
+              <Handle
+                type="source"
+                position={Position.Right}
+                id={out}
+                style={{ ...handleBaseStyle, background: '#f472b6', border: '2px solid #1e293b' }}
               />
             </div>
           ))}
@@ -295,4 +263,4 @@ const NodeCard: React.FC<NodeCardProps> = ({
   )
 }
 
-export default NodeCard
+export default PatchNode

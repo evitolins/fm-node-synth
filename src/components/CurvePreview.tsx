@@ -222,7 +222,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
 
   const chart = (
     <div
-      className="chart-interactive"
+      className="chart-interactive nodrag nowheel"
       style={{
         position: fullscreen ? 'fixed' : 'relative',
         inset: fullscreen ? 0 : undefined,
@@ -364,7 +364,7 @@ const CurvePreview: React.FC<CurvePreviewProps> = ({ node, nodes, edges, ccValue
 
       {!fullscreen && (
         <div
-          className="resize-handle"
+          className="resize-handle nodrag"
           onMouseDown={handleResizeDown}
           style={{
             position: 'absolute',

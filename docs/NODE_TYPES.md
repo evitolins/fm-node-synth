@@ -56,7 +56,7 @@ Combine and transform signals:
 - **Any numeric param can be wired** — Every param (Sine's `frequency`, Constant's `value`, Audio Out's `gain`, etc.) has a small port dot next to it. Wire another node's output into it instead of typing a number, and the param tracks that node's output live
 - **True modulation, not a snapshot** — A wired param is evaluated at the *same* `t` as the curve/audio sample being computed, so wiring a Sine into another node's `frequency` gives real FM-style modulation, not a fixed value
 - **Live readout** — A wired param's field becomes read-only and continuously displays the current computed value
-- **Click to disconnect** — Click an already-wired port (on a param or a regular input) to remove that connection; the field goes back to manual editing
+- **Disconnect** — Select the wire feeding a param and press Delete, or drag its end off the port, to remove that connection; the field goes back to manual editing
 
 ## Audio Playback
 - **Real-time AudioWorklet engine** — Audio Out and Synth Out both run on `AudioWorkletProcessor`s that evaluate the graph sample-by-sample on the audio thread, using a monotonically increasing clock (no fixed-duration buffer, no rebuild-on-change click). `t` is literal seconds, so a node's `frequency` param is literal Hz (the demo graph's frequencies of 1–3 are near-inaudible — raise them, e.g. to 220/440, to hear a tone)
@@ -77,10 +77,10 @@ Combine and transform signals:
 
 ## Interactive Graph Editing
 - **Drag to move** — Click and drag any node card to reposition it on the canvas
-- **Hold Space to pan** — Hold the spacebar (DCC-style, like Photoshop/Blender's hand tool) to enter panning mode, then click-drag anywhere on the canvas — including over existing nodes and wires — to pan the whole graph together. Release Space to return to normal editing; releasing mid-drag stops the pan immediately. Typing a space into a text field is unaffected
+- **Pan & zoom the canvas** — Drag empty canvas space to pan the whole graph; scroll to zoom in/out
 - **Drag to connect** — Click and drag from a **pink output port** (right side) to a **blue input port** (left side) to create connections
 - **Replace connections** — Dragging a new wire to an already-connected input replaces the existing connection
-- **Click to disconnect** — Click an already-connected input or param port to remove that wire
+- **Disconnect** — Select a wire and press Delete/Backspace, or drag its endpoint off its port and release over empty canvas, to remove it
 - **Inline parameter editing** — Click any numeric field and type to adjust values in real time
 - **Delete nodes** — Click the ✕ button on any node card
 - **Duplicate nodes** — Click the ⧉ button on any node card to copy it (offset position, same param values, no wires — inputs and outputs both start unconnected)
