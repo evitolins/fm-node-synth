@@ -44,19 +44,28 @@ const PatchNode: React.FC<NodeProps<PatchFlowNode>> = ({ id, selected }) => {
     onStartLearning,
   } = useGraphContext()
 
-  const node = nodes.find((n) => n.id === id)!
-  const tmpl = NODE_TEMPLATES[node.type]
-  const nodeColor = getNodeColor(node.type)
-  const isMultiInput = node.type === 'output' || node.type === 'sum'
-  const inputKeys = isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl.inputs
-  const isPlaying = playingAudioIds.has(node.id)
-  const isSynthPlaying = playingSynthIds.has(node.id)
-  const isLearning = learningNodeId === node.id
+  // React Flow's internal node store syncs from the `nodes` prop via its own
+  // effect, one render behind our context's `nodes` state. Deleting a node
+  // updates context synchronously, so there's a transient render where this
+  // component is still mounted for an id that's already gone from `nodes`.
+  // Hooks below must still run unconditionally on that render (Rules of
+  // Hooks), so `node` lookup failure is only handled via the JSX return, not
+  // an early return.
+  const node = nodes.find((n) => n.id === id)
+  const tmpl = node ? NODE_TEMPLATES[node.type] : undefined
+  const nodeColor = node ? getNodeColor(node.type) : ''
+  const isMultiInput = node?.type === 'output' || node?.type === 'sum'
+  const inputKeys = node ? (isMultiInput ? getMultiInputSlots(node.id, edges) : tmpl!.inputs) : []
+  const isPlaying = node ? playingAudioIds.has(node.id) : false
+  const isSynthPlaying = node ? playingSynthIds.has(node.id) : false
+  const isLearning = node ? learningNodeId === node.id : false
 
   const updateNodeInternals = useUpdateNodeInternals()
   useEffect(() => {
     updateNodeInternals(id)
   }, [id, inputKeys.length, updateNodeInternals])
+
+  if (!node || !tmpl) return null
 
   const portDotStyle = (color: string, connected: boolean): React.CSSProperties => ({
     ...handleBaseStyle,
