@@ -33,19 +33,30 @@ export function useNodeGraph() {
   const [selectedNodeIds, setSelectedNodeIds] = useState<Set<string>>(new Set())
   const [selectedEdgeIds, setSelectedEdgeIds] = useState<Set<string>>(new Set())
 
+  // React Flow reports each node's real measured size back to us via a
+  // 'dimensions' NodeChange once its ResizeObserver fires (handled in
+  // onNodesChange below). We keep our own copy in a ref -- not React state,
+  // since it changes on layout/mount timing that shouldn't itself trigger a
+  // re-render -- as the single source of truth for "the last size React Flow
+  // actually measured for this node", independent of our own render cycle.
+  const measuredSizes = useRef(new Map<string, PatchFlowNode['measured']>())
+
   // `nodes.map`/`edges.map` always allocate a fresh object per element, even
   // for entries whose underlying NodeDef/EdgeDef reference didn't change
   // (e.g. every OTHER node while one is being dragged, since updateNodePos's
-  // own .map() only replaces the dragged node's reference). Handing React
-  // Flow 15 new node objects on every drag frame instead of 1 forces it to
-  // fully reprocess every node's internal bookkeeping each frame, not just
-  // the one moving -- under that load its own internal drag-tracking can
-  // fall behind and lose track of the dragged node mid-gesture, which
-  // surfaces as React Flow error #005 ("trying to drag a node that is not
-  // initialized") and corrupts its store until reload. These caches reuse
-  // the previous flow object whenever the (NodeDef reference, selected)
-  // pair — or (EdgeDef reference, selected) pair — is unchanged, so an
-  // unrelated node/edge keeps the exact same object identity across a drag.
+  // own .map() only replaces the dragged node's reference). This matters for
+  // two independent reasons: (1) handing React Flow N new node objects on
+  // every drag frame instead of 1 forces it to fully reprocess every node's
+  // internal bookkeeping each frame, not just the one moving; (2) React
+  // Flow's controlled-mode diffing (adoptUserNodes) only preserves a node's
+  // internal `measured` size when the incoming object is the *exact same
+  // reference* as last render -- otherwise it rebuilds from scratch and
+  // reads `measured` straight off the object we hand it. Since the actively
+  // dragged node's reference legitimately changes every frame, we must
+  // stamp its last-known measured size (from measuredSizes above) onto the
+  // fresh object ourselves, or it resets to undefined on every frame of
+  // every drag, which is exactly React Flow error #015 ("trying to drag a
+  // node that is not initialized").
   const nodeFlowCache = useRef(new Map<string, { node: NodeDef; selected: boolean; flow: PatchFlowNode }>())
   const flowNodes = useMemo(() => {
     const cache = nodeFlowCache.current
@@ -53,7 +64,10 @@ export function useNodeGraph() {
     const result = nodes.map((n) => {
       const selected = selectedNodeIds.has(n.id)
       const cached = cache.get(n.id)
-      const flow = cached && cached.node === n && cached.selected === selected ? cached.flow : toFlowNode(n, selected)
+      const flow =
+        cached && cached.node === n && cached.selected === selected
+          ? cached.flow
+          : toFlowNode(n, selected, measuredSizes.current.get(n.id))
       next.set(n.id, { node: n, selected, flow })
       return flow
     })
@@ -134,6 +148,12 @@ export function useNodeGraph() {
       for (const change of changes) {
         if (change.type === 'position' && change.position) {
           updateNodePos(change.id, change.position.x, change.position.y)
+        } else if (change.type === 'dimensions' && change.dimensions) {
+          // Just a cache write to measuredSizes (read back in flowNodes above)
+          // -- no React state involved, so this alone never triggers a
+          // re-render on its own; it only matters the next time flowNodes
+          // recomputes for another reason (e.g. the node moving).
+          measuredSizes.current.set(change.id, change.dimensions)
         } else if (change.type === 'remove') {
           deleteNode(change.id)
         } else if (change.type === 'select') {

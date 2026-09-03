@@ -16,13 +16,24 @@ export type PatchFlowNode = Node<PatchNodeData, typeof PATCH_NODE_TYPE>
 // either direction. If a future template ever gives one node an input and a
 // param with the same key, prefer renaming one over reintroducing a prefix.
 
-export function toFlowNode(n: NodeDef, selected: boolean): PatchFlowNode {
+// React Flow's controlled mode expects the caller to carry `measured`
+// forward on the node object: internally, adoptUserNodes only preserves a
+// node's prior measurement when the incoming object is the *exact same
+// reference* as last render — otherwise it rebuilds the node from scratch
+// and reads `measured` straight off the object we hand it. Since a node's
+// own reference legitimately changes every drag frame (that's the position
+// update), leaving `measured` off here would silently reset it to
+// `undefined` for the one node actually being dragged, on every single
+// frame, which is what was triggering React Flow error #015 ("trying to
+// drag a node that is not initialized").
+export function toFlowNode(n: NodeDef, selected: boolean, measured?: PatchFlowNode['measured']): PatchFlowNode {
   return {
     id: n.id,
     type: PATCH_NODE_TYPE,
     position: { x: n.x, y: n.y },
     data: { nodeType: n.type },
     selected,
+    measured,
   }
 }
 
